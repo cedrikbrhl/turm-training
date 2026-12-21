@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-10';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, feelHint, badges } from './logic.js?v=2-10';
-import { createSync, readLinkToken } from './sync.js?v=2-10';
-import { figureSvg, figureTempo } from './figures.js?v=2-10';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-10';
+import { PLANS, PEOPLE } from './plans.js?v=2-11';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, feelHint, badges } from './logic.js?v=2-11';
+import { createSync, readLinkToken } from './sync.js?v=2-11';
+import { figureSvg, figureTempo } from './figures.js?v=2-11';
+import { buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-11';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', hint: 'tt-hint' };
@@ -245,7 +245,7 @@ function runView() {
     return `<section class="run run-warm${enter}">${top}
 <p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
 <ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: reduced, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
-${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">1 Minute starten</button>`}
+${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">${warmupSeconds(p.warmup) / 60 === 1 ? '1 Minute' : `${warmupSeconds(p.warmup) / 60} Minuten`} starten</button>`}
 <button class="go glow big" data-act="next">${I.check}Aufgewärmt${GLOW}</button>
 ${teaser('Danach')}
 </section>`;
@@ -674,7 +674,7 @@ root.addEventListener('click', async (e) => {
   if (act === 'start') startRun();
   if (act === 'next') { if (Date.now() - lastNext < 800) return; lastNext = Date.now(); doneTap(el); }
   if (act === 'back' && state.run) goStep(state.run.step - 1);
-  if (act === 'warmgo' && state.run) { unlockAudio(); state.run.total = 60; state.run.end = Date.now() + 60000; saveRun(); render(); }
+  if (act === 'warmgo' && state.run) { unlockAudio(); const sec = warmupSeconds(PLANS[state.run.person].warmup); state.run.total = sec; state.run.end = Date.now() + sec * 1000; saveRun(); render(); }
   if (act === 'plus' && state.run?.end) { state.run.end += 15000; state.run.total += 15; saveRun(); runClock(); }
   if (act === 'runmenu') runMenu();
   if (act === 'untick') {

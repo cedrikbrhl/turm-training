@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLANS } from '../site/plans.js';
-import { warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/run.js';
+import { warmupSeconds, warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/run.js';
 
 test('Aufwärmen wird in Übungen zerlegt', () => {
   assert.deepEqual(warmupMoves(PLANS.cedrik.warmup), [
-    { n: '10', name: 'Scapula-Pull-ups' }, { n: '10', name: 'Scapula-Push-ups' }, { n: '10', name: 'Ausfallschritte' }]);
-  assert.deepEqual(warmupMoves(PLANS.laura.warmup).map((m) => m.n), ['10', '10', '5']);
+    { n: '10', name: 'Scapula-Pull-ups' }, { n: '10', name: 'Scapula-Push-ups' }, { n: '10', name: 'Ausfallschritte' }, { n: '20 s', name: 'locker an der Stange hängen' }]);
+  assert.deepEqual(warmupMoves(PLANS.laura.warmup).map((m) => m.n), ['10', '10', '5', '20 s']);
+  assert.equal(warmupMoves(PLANS.cedrik.warmup)[3].name, 'locker an der Stange hängen');
+  assert.equal(warmupSeconds(PLANS.cedrik.warmup), 120);
+  assert.equal(warmupSeconds('1 Minute: x'), 60);
   assert.equal(warmupMoves(PLANS.laura.warmup)[0].name, 'Armkreisen');
 });
 
@@ -31,8 +34,8 @@ test('Geschaffte Runden und nächste Übung', () => {
 test('jede Aufwärmübung bekommt ein Bild', async () => {
   const { FIGURES } = await import('../site/figures.js');
   const figs = (p) => warmupMoves(PLANS[p].warmup).map((m) => warmFig(m.name));
-  assert.deepEqual(figs('cedrik'), ['scappull', 'scappush', 'lunge']);
-  assert.deepEqual(figs('laura'), ['armcircle', 'pullapart', 'scappull']);
+  assert.deepEqual(figs('cedrik'), ['scappull', 'scappush', 'lunge', 'scappull']);
+  assert.deepEqual(figs('laura'), ['armcircle', 'pullapart', 'scappull', 'scappull']);
   for (const p of ['cedrik', 'laura']) for (const f of figs(p)) assert.ok(FIGURES[f], f);
   assert.equal(warmFig('Hampelmann'), null);
 });

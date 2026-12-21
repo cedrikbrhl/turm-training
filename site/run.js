@@ -2,15 +2,21 @@
 export const ROUNDS = 3; // beide Merkblätter: „3 Runden“
 
 // „1 Minute: 10 Scapula-Pull-ups, 10× Armkreisen …“ → [{ n: '10', name: 'Scapula-Pull-ups' }, …]
+/** Dauer des Aufwärmens in Sekunden, aus „2 Minuten: …“ (sonst 60). */
+export function warmupSeconds(text) {
+  const m = String(text).match(/^\s*(\d+)\s*Minuten?:/);
+  return m ? Number(m[1]) * 60 : 60;
+}
+
 export function warmupMoves(text) {
-  return String(text).replace(/^\s*1 Minute:\s*/, '').replace(/\.\s*$/, '').split(/,\s*/).filter(Boolean).map((s) => {
-    const m = s.match(/^(\d+)\s*×?\s*(.+)$/);
+  return String(text).replace(/^\s*\d+\s*Minuten?:\s*/, '').replace(/\.\s*$/, '').split(/,\s*/).filter(Boolean).map((s) => {
+    const m = s.match(/^(\d+\s*s\b|\d+)\s*×?\s*(.+)$/);
     return m ? { n: m[1], name: m[2] } : { n: '', name: s };
   });
 }
 
 // Bild zur Aufwärmübung, nach Stichwort im Namen. Ohne Treffer kein Bild.
-const WARM_FIGS = [[/scapula-pull|schulterbl.*hang/i, 'scappull'], [/scapula-push/i, 'scappush'], [/ausfallschritt/i, 'lunge'], [/armkreisen/i, 'armcircle'], [/band/i, 'pullapart']];
+const WARM_FIGS = [[/scapula-pull|schulterbl.*hang|stange hängen/i, 'scappull'], [/scapula-push/i, 'scappush'], [/ausfallschritt/i, 'lunge'], [/armkreisen/i, 'armcircle'], [/band/i, 'pullapart']];
 export function warmFig(name) {
   const hit = WARM_FIGS.find(([re]) => re.test(name));
   return hit ? hit[1] : null;
