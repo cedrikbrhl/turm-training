@@ -1,12 +1,12 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-9';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-9';
-import { createSync, readLinkToken } from './sync.js?v=2-9';
-import { figureSvg, figureTempo } from './figures.js?v=2-9';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-9';
+import { PLANS, PEOPLE } from './plans.js?v=2-10';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, feelHint, badges } from './logic.js?v=2-10';
+import { createSync, readLinkToken } from './sync.js?v=2-10';
+import { figureSvg, figureTempo } from './figures.js?v=2-10';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-10';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
-const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
+const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', hint: 'tt-hint' };
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
@@ -173,7 +173,7 @@ function todayView() {
   const month = monthTicks(me);
   const today = liveTicks(state.ticks, me).filter((x) => x.date === localDate(new Date()));
   const o = other(me);
-  return `<section class="hero">
+  return `${feelCard(me)}${stepCard(me, u)}<section class="hero">
 <div class="hero-letter" aria-hidden="true">${u}</div>
 <div class="hero-top"><span class="tag">${u === next ? 'Heute dran' : 'Selbst gewählt'}</span>
 <button class="swap" data-act="swap">${I.swap}Lieber ${u === 'A' ? 'B' : 'A'}</button></div>
@@ -190,6 +190,29 @@ ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) =
 <div class="row two"><button class="quiet" data-act="done" data-mini="0">Einheit ${u} abhaken</button><button class="quiet" data-act="done" data-mini="1">Kurze Version</button></div>
 </section>
 ${buddyCard(o)}`;
+}
+
+/* ---------- Nach dem Training: Einschätzung und Steigern ---------- */
+const FEEL = [[1, 'Zu leicht'], [0, 'Passt'], [-1, 'Zu schwer']];
+function feelCard(me) {
+  const id = store.get(KEY.ask);
+  const t = id && liveTicks(state.ticks, me).find((x) => x.id === id && x.feel == null);
+  if (!t) return '';
+  return `<section class="card feel p-${me}"><h2>Wie war Einheit ${t.unit}?</h2>
+<div class="row three">${FEEL.map(([v, label]) => `<button class="quiet" data-act="feel" data-v="${v}">${label}</button>`).join('')}</div></section>`;
+}
+const hintSince = () => { try { return JSON.parse(store.get(KEY.hint) || '{}'); } catch { return {}; } };
+function stepLevels(me, u, dir) {
+  return PLANS[me].units[u].exercises.map((e, i) => ({ key: `${u}${i + 1}`, from: levelOf(state.levels, me, `${u}${i + 1}`) }))
+    .map((x) => ({ ...x, to: Math.max(-1, Math.min(1, x.from + dir)) })).filter((x) => x.to !== x.from);
+}
+function stepCard(me, u) {
+  const h = feelHint(state.ticks, me, u, hintSince()[`${me}:${u}`] || '');
+  if (!h) return '';
+  const dir = h === 'up' ? 1 : -1;
+  if (!stepLevels(me, u, dir).length) return '';
+  return `<section class="card step p-${me}"><h2>Einheit ${u} war zweimal ${h === 'up' ? 'zu leicht' : 'zu schwer'}</h2>
+<div class="row two"><button class="go" data-act="step" data-v="${dir}">${h === 'up' ? 'Schwerer' : 'Leichter'}</button><button class="quiet" data-act="step" data-v="0">Später</button></div></section>`;
 }
 
 /* ---------- Training Schritt für Schritt ---------- */
@@ -307,7 +330,7 @@ ${month.length ? `<div class="entries">${month.slice().reverse().map((t) => mine
     : `<span class="entry${t.mini ? ' mini' : ''}">${t.unit}<small>${dayShort(t.date)}</small></span>`).join('')}</div>` : ''}
 </section>
 <section class="card p-${who}">
-<h2>Serie</h2>
+<h2>Serie<span class="joker${jokerUsed(state.ticks, who, p.perWeek) ? ' used' : ''}">Joker ${jokerUsed(state.ticks, who, p.perWeek) ? 'genutzt' : 'frei'}</span></h2>
 <p class="streak"><b>${s}</b> ${s === 1 ? 'Woche' : 'Wochen'} am Stück mit ${p.perWeek} Einheiten</p>
 <p class="small">${left > 0 ? `Diese Woche ${left === 1 ? 'fehlt noch 1 Einheit' : `fehlen noch ${left} Einheiten`}.` : 'Wochenziel geschafft.'}${best > s ? ` Bisher am längsten: ${best} Wochen.` : ''}</p>
 ${weeksStrip(who)}
@@ -534,7 +557,7 @@ function doneTap(btn) {
 function finishRun(mini = false) {
   const unit = state.run.unit;
   state.run = null; saveRun(); keepAwake(false);
-  tickUnit(unit, mini);
+  tickUnit(unit, mini, !mini);
 }
 function endRun() { state.run = null; saveRun(); keepAwake(false); render(); window.scrollTo(0, 0); }
 
@@ -558,13 +581,14 @@ ${done ? '<button class="go" data-sheet="short">Als kurze Version abhaken</butto
   el.querySelector('[data-sheet]').focus();
 }
 
-function tickUnit(unit, mini) {
+function tickUnit(unit, mini, ask = false) {
   const me = state.me, p = PLANS[me];
   const before = badges(state.ticks, state.levels, me, badgeOpts(me));
   const weekBefore = weekCount(state.ticks, me);
   const tick = newTick(me, unit, mini);
   state.ticks = mergeTicks(state.ticks, [tick]);
   state.fresh = tick.id;
+  store.set(KEY.ask, ask ? tick.id : null);
   state.unit = null; state.open.clear();
   window.scrollTo(0, 0);
   changed();
@@ -627,6 +651,23 @@ root.addEventListener('click', async (e) => {
     state.levels = mergeLevels(state.levels, [{ id: `${state.me}:${el.dataset.key}`, person: state.me, key: el.dataset.key, level, at: new Date().toISOString() }]);
     changed();
     const fresh = badges(state.ticks, state.levels, state.me, badgeOpts(state.me)).filter((b, i) => b.got && !before[i].got);
+    if (fresh.length) { confetti(); celebrate(fresh); }
+  }
+  if (act === 'feel') {
+    const t = state.ticks.find((x) => x.id === store.get(KEY.ask));
+    store.set(KEY.ask, null);
+    if (t) { state.ticks = mergeTicks(state.ticks, [{ ...t, feel: Number(el.dataset.v) }]); changed(); toast('Gemerkt'); }
+  }
+  if (act === 'step') {
+    const me = state.me, u = state.unit || nextUnit(state.ticks, me), dir = Number(el.dataset.v);
+    const last = liveTicks(state.ticks, me).filter((x) => x.unit === u && !x.mini).pop();
+    store.set(KEY.hint, JSON.stringify({ ...hintSince(), [`${me}:${u}`]: last?.at || new Date().toISOString() }));
+    const before = badges(state.ticks, state.levels, me, badgeOpts(me));
+    const at = new Date().toISOString();
+    if (dir) state.levels = mergeLevels(state.levels, stepLevels(me, u, dir).map((x) => ({ id: `${me}:${x.key}`, person: me, key: x.key, level: x.to, at })));
+    changed();
+    if (dir) toast(dir > 0 ? `Einheit ${u}: eine Stufe schwerer` : `Einheit ${u}: eine Stufe leichter`);
+    const fresh = badges(state.ticks, state.levels, me, badgeOpts(me)).filter((b, i) => b.got && !before[i].got);
     if (fresh.length) { confetti(); celebrate(fresh); }
   }
   if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');

@@ -308,6 +308,12 @@ html, button, a, input, label { touch-action: manipulation; }
 .run-warm .ring { width: min(44vw, 170px); }
 .run-warm .ring-num { font-size: 52px; }
 .row.two > * { flex: 1; min-height: 54px; }
+.row.three > * { flex: 1; min-height: 50px; padding: 0 6px; font-size: 15px; }
+.card.feel, .card.step { gap: 12px; }
+.card.feel .quiet, .card.step .quiet { background: var(--c-soft); color: var(--c-deep); }
+.card.step h2 { font-size: 18px; line-height: 1.25; }
+.joker { font-size: 13px; font-weight: 700; color: var(--c-deep); background: var(--c-soft); border-radius: 999px; padding: 4px 10px; align-self: center; }
+.joker.used { color: var(--muted); background: var(--fill, rgba(120,120,128,.12)); }
 .sheet .quiet.wide { width: 100%; min-height: 52px; margin-top: 6px; }
 .sheet .quiet.plain { background: transparent; color: var(--muted); }
 

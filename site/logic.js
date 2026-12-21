@@ -7,7 +7,8 @@ export function mergeTicks(a, b) {
   const map = new Map();
   for (const tick of [...a, ...b]) {
     const old = map.get(tick.id);
-    if (!old || (tick.deleted && !old.deleted)) map.set(tick.id, tick);
+    // Löschen gewinnt; sonst gewinnt die Fassung mit nachgetragener Einschätzung (feel).
+    if (!old || (tick.deleted && !old.deleted) || (!old.deleted && !tick.deleted && tick.feel != null && old.feel == null)) map.set(tick.id, tick);
   }
   return [...map.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
 }
@@ -112,31 +113,68 @@ export function monthCount(ticks, person, now = new Date()) {
   return liveTicks(ticks, person).filter((t) => t.date.startsWith(m)).length;
 }
 
-/** Wochen in Folge mit Wochenziel. Die laufende Woche zählt mit, wenn sie schon geschafft ist; sonst bricht sie nichts ab. */
-export function streak(ticks, person, perWeek, now = new Date()) {
+const monthOf = (day) => day.slice(0, 7);
+
+/**
+ * Serie mit Joker: Wochen in Folge mit Wochenziel. Pro Kalendermonat darf eine Woche fehlen (Krankheit, Urlaub);
+ * der Joker hält die Serie, zählt aber nicht mit. Die laufende Woche zählt mit, wenn sie schon geschafft ist; sonst bricht sie nichts ab.
+ */
+function chain(ticks, person, perWeek, now) {
+  const live = liveTicks(ticks, person);
+  if (!live.length) return { weeks: 0, jokers: [] };
   const counts = weekCounts(ticks, person);
+  const first = monday(live.map((t) => t.date).sort()[0]);
+  const ok = (day) => (counts.get(weekKey(day)) || 0) >= perWeek;
   let day = monday(localDate(now));
-  let s = 0;
-  if ((counts.get(weekKey(day)) || 0) >= perWeek) s = 1;
-  day = minusWeek(day);
-  while ((counts.get(weekKey(day)) || 0) >= perWeek) { s++; day = minusWeek(day); }
-  return s;
+  let weeks = ok(day) ? 1 : 0;
+  const jokers = [], used = new Set();
+  let pending = null;
+  for (day = minusWeek(day); day >= first; day = minusWeek(day)) {
+    if (ok(day)) { weeks++; if (pending) { jokers.push(pending); pending = null; } continue; }
+    if (pending || used.has(monthOf(day))) break;
+    pending = day; used.add(monthOf(day));
+  }
+  return { weeks, jokers };
 }
 
-/** Längste Serie seit dem ersten Strich. */
+/** Wochen in Folge mit Wochenziel (Joker eingerechnet, siehe chain). */
+export function streak(ticks, person, perWeek, now = new Date()) {
+  return chain(ticks, person, perWeek, now).weeks;
+}
+
+/** Ist der Joker im laufenden Monat schon verbraucht? */
+export function jokerUsed(ticks, person, perWeek, now = new Date()) {
+  const m = monthOf(localDate(now));
+  return chain(ticks, person, perWeek, now).jokers.some((d) => monthOf(d) === m);
+}
+
+/** Längste Serie seit dem ersten Strich (mit denselben Joker-Regeln, von alt nach neu gezählt). */
 export function bestStreak(ticks, person, perWeek, now = new Date()) {
   const live = liveTicks(ticks, person);
   if (!live.length) return 0;
   const counts = weekCounts(ticks, person);
-  const first = monday(live.map((t) => t.date).sort()[0]);
-  let day = monday(localDate(now));
-  let best = 0, run = 0;
-  while (day >= first) {
-    run = (counts.get(weekKey(day)) || 0) >= perWeek ? run + 1 : 0;
-    best = Math.max(best, run);
-    day = minusWeek(day);
+  const ok = (day) => (counts.get(weekKey(day)) || 0) >= perWeek;
+  const weeks = [];
+  for (let day = monday(localDate(now)), first = monday(live.map((t) => t.date).sort()[0]); day >= first; day = minusWeek(day)) weeks.unshift(day);
+  let best = 0, run = 0, pending = false, used = new Set();
+  for (const day of weeks) {
+    if (ok(day)) { run++; pending = false; best = Math.max(best, run); continue; }
+    if (run && !pending && !used.has(monthOf(day))) { pending = true; used.add(monthOf(day)); continue; }
+    run = 0; pending = false; used = new Set();
   }
   return best;
+}
+
+/**
+ * Steigern: Einschätzung nach einer Einheit (feel 1 = zu leicht, 0 = passt, -1 = zu schwer).
+ * Zweimal hintereinander „zu leicht“ bei derselben Einheit → 'up', zweimal „zu schwer“ → 'down'. Nur Striche nach `since` zählen.
+ */
+export function feelHint(ticks, person, unit, since = '') {
+  const last = liveTicks(ticks, person).filter((t) => t.unit === unit && !t.mini && t.at > since).slice(-2);
+  if (last.length < 2) return null;
+  if (last.every((t) => t.feel === 1)) return 'up';
+  if (last.every((t) => t.feel === -1)) return 'down';
+  return null;
 }
 
 /** Alle Abzeichen einer Person, mit got = erreicht. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, badges, monthCount } from '../site/logic.js';
+import { mergeTicks, mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, jokerUsed, feelHint, badges, monthCount } from '../site/logic.js';
 
 let n = 0;
 const t = (person, date, extra = {}) => ({ id: `t${++n}`, person, unit: 'A', mini: false, date, at: `${date}T10:00:00.000Z`, ...extra });
@@ -42,12 +42,37 @@ test('streak: laufende Woche bricht nichts ab', () => {
   assert.equal(streak(ticks, 'cedrik', 3, now), 4);
 });
 
-test('streak: verpasste Woche fängt neu an', () => {
+test('streak: Joker hält eine fehlende Woche pro Monat, zählt aber nicht mit', () => {
   const now = new Date(2026, 11, 22);
-  const ticks = [t('laura', '2026-12-01'), t('laura', '2026-12-03'), t('laura', '2026-12-15'), t('laura', '2026-12-17')];
+  const ticks = [t('laura', '2026-12-01'), t('laura', '2026-12-03'), t('laura', '2026-12-15'), t('laura', '2026-12-17')]; // KW 50 fehlt
+  assert.equal(streak(ticks, 'laura', 2, now), 2);
+  assert.equal(bestStreak(ticks, 'laura', 2, now), 2);
+  assert.equal(jokerUsed(ticks, 'laura', 2, now), true);
+  assert.equal(streak([], 'laura', 2, now), 0);
+});
+
+test('streak: zwei fehlende Wochen im selben Monat fangen neu an', () => {
+  const now = new Date(2026, 11, 22);
+  const ticks = [t('laura', '2026-12-01'), t('laura', '2026-12-03'), t('laura', '2026-12-21'), t('laura', '2026-12-22')]; // KW 50 und 51 fehlen
   assert.equal(streak(ticks, 'laura', 2, now), 1);
   assert.equal(bestStreak(ticks, 'laura', 2, now), 1);
-  assert.equal(streak([], 'laura', 2, now), 0);
+  assert.equal(jokerUsed(ticks, 'laura', 2, now), false);
+});
+
+test('feelHint: zweimal zu leicht schlägt schwerer vor', () => {
+  const a = t('cedrik', '2026-12-01', { feel: 1 }), b = t('cedrik', '2026-12-03', { feel: 1 });
+  assert.equal(feelHint([a, b], 'cedrik', 'A'), 'up');
+  assert.equal(feelHint([a, b], 'cedrik', 'A', b.at), null); // nach dem Annehmen erst wieder zwei neue
+  assert.equal(feelHint([a, t('cedrik', '2026-12-03', { feel: 0 })], 'cedrik', 'A'), null);
+  assert.equal(feelHint([t('cedrik', '2026-12-01', { feel: -1 }), t('cedrik', '2026-12-05', { feel: -1 })], 'cedrik', 'A'), 'down');
+  assert.equal(feelHint([a, t('cedrik', '2026-12-03', { feel: 1, mini: true })], 'cedrik', 'A'), null);
+});
+
+test('mergeTicks: nachgetragene Einschätzung setzt sich durch, Löschen bleibt', () => {
+  const x = t('laura', '2026-12-10');
+  assert.equal(mergeTicks([x], [{ ...x, feel: 1 }])[0].feel, 1);
+  assert.equal(mergeTicks([{ ...x, feel: 1 }], [x])[0].feel, 1);
+  assert.equal(mergeTicks([{ ...x, deleted: true }], [{ ...x, feel: 1 }])[0].deleted, true);
 });
 
 test('monthCount: nur aktueller Monat', () => {
