@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-2';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-2';
-import { createSync, readLinkToken } from './sync.js?v=2-2';
-import { figureSvg } from './figures.js?v=2-2';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-2';
+import { PLANS, PEOPLE } from './plans.js?v=2-3';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-3';
+import { createSync, readLinkToken } from './sync.js?v=2-3';
+import { figureSvg } from './figures.js?v=2-3';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-3';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
@@ -99,14 +99,13 @@ function lockView(wrong = false) {
 <input class="sr" type="text" name="user" value="Turm-Training" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
 <label for="code">Kennwort</label>
 <input id="code" type="password" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" maxlength="${CODE.length}" autofocus>
-<p class="small lock-hint">${wrong ? 'Das war nicht richtig. Noch mal?' : 'Öffnet sich nach der letzten Ziffer.'}</p>
+${wrong ? '<p class="small lock-hint" role="alert">Das war nicht richtig. Noch mal?</p>' : ''}
 </form></main>`;
 }
 
 function whoView() {
-  return `<main class="who"><h1>Wer trainiert hier?</h1><p>Abhaken geht nur für dich. Den Fortschritt des anderen siehst du trotzdem.</p>
-${PEOPLE.map((p) => `<button class="who-btn p-${p}" data-act="me" data-p="${p}"><span class="avatar">${PLANS[p].name[0]}</span>${PLANS[p].name}</button>`).join('')}
-<p class="small">Das lässt sich später unter „Mehr“ ändern.</p></main>`;
+  return `<main class="who"><h1>Wer trainiert hier?</h1>
+${PEOPLE.map((p) => `<button class="who-btn p-${p}" data-act="me" data-p="${p}"><span class="avatar">${PLANS[p].name[0]}</span>${PLANS[p].name}</button>`).join('')}</main>`;
 }
 
 function exerciseCard(p, u, e, i, { editable }) {
@@ -185,12 +184,10 @@ function todayView() {
 </section>
 ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) => `Einheit ${x.unit}${x.mini ? ' kurz' : ''}`).join(' und ')}</p>` : ''}
 <button class="go big start" data-act="start">${I.play}Training starten</button>
-<p class="start-meta">Aufwärmen, dann ${ROUNDS} Runden mit je ${unit.exercises.length} Übungen</p>
 <ol class="preview">${unit.exercises.map((e) => `<li><span class="pv-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}</span><span>${esc(e.name)}</span></li>`).join('')}</ol>
 <section class="finish card">
 <h2>Ohne App trainiert?</h2>
 <div class="row two"><button class="quiet" data-act="done" data-mini="0">Einheit ${u} abhaken</button><button class="quiet" data-act="done" data-mini="1">Kurze Version</button></div>
-<p class="small">Kurze Version: ${esc(p.short)}</p>
 </section>
 ${buddyCard(o)}`;
 }
@@ -270,7 +267,7 @@ function planView() {
 <details class="warm"><summary>${I.warm}<span>So läuft eine Einheit</span>${I.chev}</summary><p><b>Aufwärmen</b> ${esc(p.warmup)}</p><p><b>Dann</b> ${esc(p.flow)}</p><p><b>Wenig Zeit?</b> ${esc(p.short)}</p><p><b>Steigern</b> ${esc(p.progress)}</p></details>
 ${['A', 'B'].map((u) => `<section class="unit"><h2><span class="letter">${u}</span>${esc(p.units[u].title.replace(/^Einheit [AB]( · )?/, '') || 'Einheit ' + u)}</h2>
 <ol class="exs">${p.units[u].exercises.map((e, i) => exerciseCard(who, u, e, i, { editable: mine })).join('')}</ol></section>`).join('')}
-${mine ? '' : `<p class="small center">Stufen kann nur ${p.name} selbst ändern.</p>`}`;
+`;
 }
 
 function weeksStrip(p) {
@@ -306,7 +303,7 @@ function progressView() {
 <p class="count"><b>${month.length}</b> von ${p.goal}${month.length >= p.goal ? ' – Ziel geschafft!' : ''}</p>
 ${month.length ? `<div class="entries">${month.slice().reverse().map((t) => mine
     ? `<button class="entry${t.mini ? ' mini' : ''}" data-act="untick" data-id="${esc(t.id)}" aria-label="Einheit ${t.unit} am ${dayShort(t.date)} entfernen">${t.unit}<small>${dayShort(t.date)}</small></button>`
-    : `<span class="entry${t.mini ? ' mini' : ''}">${t.unit}<small>${dayShort(t.date)}</small></span>`).join('')}</div>${mine ? '<p class="small">Zum Entfernen einen Eintrag antippen.</p>' : ''}` : ''}
+    : `<span class="entry${t.mini ? ' mini' : ''}">${t.unit}<small>${dayShort(t.date)}</small></span>`).join('')}</div>` : ''}
 </section>
 <section class="card p-${who}">
 <h2>Serie</h2>
@@ -339,8 +336,7 @@ function moreView() {
 <section class="card"><h2>Du bist</h2>
 <div class="chooser" role="group" aria-label="Du bist">${PEOPLE.map((p) => `<button class="p-${p}" data-act="me" data-p="${p}" aria-pressed="${state.me === p}">${PLANS[p].name}</button>`).join('')}</div></section>
 <section class="card"><h2>Abgleich</h2>${status}
-${token ? `<div class="row"><button class="quiet" data-act="syncnow">Jetzt abgleichen</button><button class="quiet" data-act="share">Gerät verbinden</button><button class="quiet" data-act="copykey">Schlüssel kopieren</button></div>
-<p class="small">„Gerät verbinden“ schickt einen Link mit dem Schlüssel. Nur an eigene Geräte oder an ${PLANS[other(state.me)].name}.</p>` : ''}
+${token ? `<div class="row"><button class="quiet" data-act="syncnow">Jetzt abgleichen</button><button class="quiet" data-act="share">Gerät verbinden</button><button class="quiet" data-act="copykey">Schlüssel kopieren</button></div>` : ''}
 <form data-form="token" class="field"><label for="tok">${token ? 'Neuen Schlüssel einfügen' : 'Schlüssel einfügen'}</label>
 <input id="tok" type="password" name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
 <button class="go" type="submit">Speichern und abgleichen</button></form>
@@ -350,7 +346,8 @@ ${token ? '<button class="quiet danger" data-act="forget">Schlüssel von diesem 
 <li>Repository access: <b>Only select repositories</b> → <b>turm-training-daten</b>.</li>
 <li>Repository permissions: <b>Contents: Read and write</b>.</li>
 <li>Token kopieren und hier einfügen.</li></ol></details>
-</section>`;
+</section>
+<section class="card"><h2>App</h2><button class="quiet" data-act="reload">App neu laden</button></section>`;
 }
 
 function tabbar() {
@@ -368,7 +365,7 @@ function render() {
   const views = { heute: todayView, plan: planView, fort: progressView, mehr: moreView };
   const keepTok = root.querySelector('#tok')?.value;
   const warmOpen = [...root.querySelectorAll('details.warm')].map((d) => d.open);
-  root.innerHTML = `<div class="wrap view-${state.view}">${views[state.view]()}</div>${tabbar()}`;
+  root.innerHTML = `<div class="wrap view-${state.view}">${views[state.view]()}</div><div class="fade-bottom" aria-hidden="true"></div>${tabbar()}`;
   if (keepTok) root.querySelector('#tok').value = keepTok;
   root.querySelectorAll('details.warm').forEach((d, i) => { if (warmOpen[i]) d.open = true; });
   state.fresh = null;
@@ -564,6 +561,17 @@ function tickUnit(unit, mini) {
   if (fresh.length) setTimeout(() => celebrate(fresh), reduced ? 0 : 900);
 }
 
+// Neueste Fassung frisch vom Server holen (Striche, Schlüssel und Kennwort bleiben auf dem Gerät).
+async function freshReload() {
+  try {
+    const own = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
+    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.update().catch(() => {});
+    for (const k of await caches.keys()) await caches.delete(k);
+    await Promise.all([location.href.split('#')[0], 'index.html', 'sw.js', ...own].map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+  } catch {}
+  location.reload();
+}
+
 /* ---------- Eingaben ---------- */
 // Kennwort: nach der letzten Ziffer geht die Seite von selbst auf (als echtes Absenden, damit das iPhone es sichern kann).
 root.addEventListener('input', (e) => {
@@ -621,6 +629,7 @@ root.addEventListener('click', async (e) => {
     changed();
   }
   if (act === 'syncnow') syncNow({ quiet: false });
+  if (act === 'reload') { el.disabled = true; el.textContent = 'Lädt neu …'; freshReload(); }
   if (act === 'forget') {
     if (!confirm('Schlüssel von diesem Gerät entfernen? Die Striche bleiben hier und auf GitHub.')) return;
     store.set(KEY.token, null); state.sync.error = null; render();
