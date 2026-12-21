@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-3';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-3';
-import { createSync, readLinkToken } from './sync.js?v=2-3';
-import { figureSvg } from './figures.js?v=2-3';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-3';
+import { PLANS, PEOPLE } from './plans.js?v=2-4';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-4';
+import { createSync, readLinkToken } from './sync.js?v=2-4';
+import { figureSvg } from './figures.js?v=2-4';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-4';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
@@ -223,7 +223,7 @@ function runView() {
 <p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
 <ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: reduced, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
 ${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">1 Minute starten</button>`}
-<button class="go big" data-act="next">${I.check}Aufgewärmt</button>
+<button class="go glow big" data-act="next">${I.check}Aufgewärmt</button>
 ${teaser('Danach')}
 </section>`;
   }
@@ -231,7 +231,7 @@ ${teaser('Danach')}
     return `<section class="run run-pause${enter}">${top}
 <p class="run-where"><b>Runde ${st.round} geschafft</b><span>noch ${ROUNDS - st.round}</span></p>
 ${ring(r, 'Pause')}
-<div class="row two"><button class="quiet" data-act="plus">+15 s</button><button class="go" data-act="next">Weiter</button></div>
+<div class="row two"><button class="quiet" data-act="plus">+15 s</button><button class="go glow" data-act="next">Weiter</button></div>
 ${teaser('Als Nächstes')}
 </section>`;
   }
@@ -248,7 +248,7 @@ ${teaser('Als Nächstes')}
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}</p>
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
-<button class="go big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
+<button class="go glow big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
 ${last ? '' : beforePause ? `<div class="run-next"><span class="nx-label">Danach</span><b>${p.pause[1]} s Pause</b></div>` : teaser('Danach')}
 ${r.step > 1 ? '<button class="back" data-act="back">Zurück</button>' : ''}
 </section>`;
