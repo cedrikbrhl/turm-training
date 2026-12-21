@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeTicks, mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, jokerUsed, nextLevel, badges, monthCount } from '../site/logic.js';
+import { mergeTicks, mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, monthCount } from '../site/logic.js';
 
 let n = 0;
 const t = (person, date, extra = {}) => ({ id: `t${++n}`, person, unit: 'A', mini: false, date, at: `${date}T10:00:00.000Z`, ...extra });
@@ -130,4 +130,19 @@ test('badges: Monatsziel und 4 Wochen Serie', () => {
   ticks.push(t('laura', '2026-12-28'));
   const got2 = Object.fromEntries(badges(ticks, [], 'laura', { goal: 8, perWeek: 2, other: 'cedrik', otherPerWeek: 3 }, now).map((b) => [b.id, b.got]));
   assert.equal(got2.month, true);
+});
+
+test('lange Pause: erst ab mehr als 14 Tagen, gelöschte zählen nicht', () => {
+  const tk = (date, extra = {}) => ({ id: date, person: 'laura', unit: 'A', date, at: date + 'T18:00:00Z', ...extra });
+  assert.equal(longBreak([], 'laura', '2026-12-21'), 0);
+  assert.equal(longBreak([tk('2026-12-07')], 'laura', '2026-12-21'), 0);
+  assert.equal(longBreak([tk('2026-12-06')], 'laura', '2026-12-21'), 15);
+  assert.equal(longBreak([tk('2026-12-01'), tk('2026-12-18', { deleted: true })], 'laura', '2026-12-21'), 20);
+});
+
+test('nach der Pause leichter: ein „zu leicht“ reicht zum Zurückgehen', () => {
+  const lv = [{ id: 'laura:A1', person: 'laura', key: 'A1', level: 0, at: '2026-12-21T10:00:00Z', auto: true, ease: true }];
+  assert.equal(nextLevel([], lv, 'laura', 'A', 'A1', 1, 3), 1);
+  const rated = [{ id: 'x', person: 'laura', unit: 'A', date: '2026-12-22', at: '2026-12-22T18:00:00Z', feel: { A1: 0 } }];
+  assert.equal(nextLevel(rated, lv, 'laura', 'A', 'A1', 1, 3), 0);
 });

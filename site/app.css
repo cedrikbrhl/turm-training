@@ -406,12 +406,39 @@ html, button, a, input, label { touch-action: manipulation; }
 /* Geschafft: Haken hüpft, Schritt gleitet weg, der nächste herein */
 .run .go.tapped svg { animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
 @keyframes pop { 40% { transform: scale(1.45) rotate(-8deg); } }
-.run.leave > :not(.run-top) { animation: leave .26s ease-in forwards; }
-.run.enter > :not(.run-top) { animation: enter .34s cubic-bezier(.2,.9,.3,1) both; }
+.run.enter > :not(.run-top) { animation: enter .38s cubic-bezier(.2,.9,.3,1) both; }
 .run.enter > :nth-child(3) { animation-delay: .03s; }
 .run.enter > :nth-child(n+4) { animation-delay: .06s; }
+.run.leave > :not(.run-top) { animation: leave .26s ease-in forwards; }
+.run.enter.back > :not(.run-top) { animation-name: enter-back; }
+.run.leave.back > :not(.run-top) { animation-name: leave-back; }
 @keyframes leave { to { opacity: 0; transform: translateX(-28px); } }
 @keyframes enter { from { opacity: 0; transform: translateX(28px); } }
+@keyframes leave-back { to { opacity: 0; transform: translateX(28px); } }
+@keyframes enter-back { from { opacity: 0; transform: translateX(-28px); } }
+
+/* Letzte drei Sekunden: große Zahl, Ring leuchtet; am Ende blitzt der Bildschirm kurz auf */
+.ring.final .ring-num { color: var(--c-deep); }
+.ring.final svg { animation: ring-glow 1s ease-in-out infinite; }
+.ring-num.tick { animation: tick .9s cubic-bezier(.2,.9,.3,1); }
+@keyframes tick { from { transform: scale(1.7); opacity: .35; } }
+@keyframes ring-glow { 50% { filter: drop-shadow(0 0 14px var(--c)); } }
+.flash { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: var(--c); animation: flash .8s ease-out forwards; }
+@keyframes flash { from { opacity: .5; } to { opacity: 0; } }
+
+/* Lange Pause */
+.card.brk p { margin: 2px 0 12px; font-weight: 600; }
+
+/* Stufen-Übersicht */
+.lv-card h3 { font-size: 13px; font-weight: 800; color: var(--muted); margin: 14px 0 6px; }
+.lv-card h3:first-of-type { margin-top: 4px; }
+.lv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lv-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lv-name { display: grid; font-weight: 700; font-size: 15px; }
+.lv-name small { font-weight: 600; font-size: 13px; color: var(--muted); }
+.lv-at { display: grid; justify-items: end; gap: 3px; flex: none; }
+.lv-at b { font-size: 14px; }
+.lv-at small { font-size: 12px; color: var(--muted); font-weight: 600; }
 
 /* ---------- Plan und Fortschritt ---------- */
 .chooser { display: flex; gap: 4px; background: var(--fill); padding: 4px; border-radius: 999px; }

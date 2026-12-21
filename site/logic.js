@@ -175,8 +175,11 @@ export function nextLevel(ticks, levels, person, unit, key, rating, max, min = -
   const cur = levelOf(levels, person, key);
   if (rating === -1) return Math.max(min, cur - 1);
   if (rating !== 1) return cur;
-  const since = levels.find((l) => l.id === `${person}:${key}`)?.at || '';
+  const rec = levels.find((l) => l.id === `${person}:${key}`);
+  const since = rec?.at || '';
   const rated = liveTicks(ticks, person).filter((t) => t.unit === unit && !t.mini && t.feel && typeof t.feel === 'object' && t.feel[key] != null && t.at > since);
+  // Nach einer langen Pause leichter gestellt: ein „zu leicht“ reicht, um zurückzugehen.
+  if (rec?.ease && !rated.length) return Math.min(max, cur + 1);
   return rated.at(-1)?.feel[key] === 1 ? Math.min(max, cur + 1) : cur;
 }
 
@@ -203,4 +206,12 @@ export function badges(ticks, levels, person, { goal, perWeek, other }, now = ne
     { id: 'fifty', glyph: '50', title: '50 Einheiten', hint: '50 Einheiten insgesamt', got: total >= 50 },
     { id: 'hundred', glyph: '100', title: '100 Einheiten', hint: '100 Einheiten insgesamt', got: total >= 100 },
   ];
+}
+
+// Tage seit dem letzten Training, wenn es länger als `days` her ist; sonst 0 (auch ohne jedes Training).
+export function longBreak(ticks, person, today, days = 14) {
+  const last = liveTicks(ticks, person).map((t) => t.date).sort().at(-1);
+  if (!last) return 0;
+  const gap = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(last + 'T12:00:00Z')) / 86400000);
+  return gap > days ? gap : 0;
 }

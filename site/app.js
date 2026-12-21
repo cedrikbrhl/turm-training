@@ -1,12 +1,12 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-13';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, badges } from './logic.js?v=2-13';
-import { createSync, readLinkToken } from './sync.js?v=2-13';
-import { figureSvg, figureTempo } from './figures.js?v=2-13';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-13';
+import { PLANS, PEOPLE } from './plans.js?v=2-14';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-14';
+import { createSync, readLinkToken } from './sync.js?v=2-14';
+import { figureSvg, figureTempo } from './figures.js?v=2-14';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-14';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
-const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask' };
+const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
@@ -171,7 +171,7 @@ function todayView() {
   const month = monthTicks(me);
   const today = liveTicks(state.ticks, me).filter((x) => x.date === localDate(new Date()));
   const o = other(me);
-  return `${rateCard(me)}<section class="hero">
+  return `${rateCard(me)}${breakCard(me)}<section class="hero">
 <div class="hero-letter" aria-hidden="true">${u}</div>
 <div class="hero-top"><span class="tag">${u === next ? 'Heute dran' : 'Selbst gewählt'}</span>
 <button class="swap" data-act="swap">${I.swap}Lieber ${u === 'A' ? 'B' : 'A'}</button></div>
@@ -202,6 +202,34 @@ function stepper(key, e, lvl, editable) {
 function newLevel(person, unit, key) {
   const rec = state.levels.find((l) => l.id === `${person}:${key}`);
   return !!rec?.auto && !liveTicks(state.ticks, person).some((t) => t.unit === unit && t.at > rec.at);
+}
+// Länger als zwei Wochen nicht trainiert: einmal fragen, ob alles eine Stufe leichter soll.
+function breakInfo(me) {
+  const days = longBreak(state.ticks, me, localDate(new Date()));
+  const last = liveTicks(state.ticks, me).map((t) => t.date).sort().at(-1);
+  return days && store.get(KEY.brk) !== last ? { days, last } : null;
+}
+function breakCard(me) {
+  const b = breakInfo(me);
+  if (!b || rateTick(me)) return '';
+  return `<section class="card brk p-${me}"><h2>${b.days} Tage Pause</h2><p>Heute alles eine Stufe leichter?</p>
+<div class="row two"><button class="quiet" data-act="brkno">Nein</button><button class="go" data-act="brkyes">Ja, leichter</button></div></section>`;
+}
+function breakDone(ease) {
+  const me = state.me, b = breakInfo(me);
+  if (!b) return;
+  store.set(KEY.brk, b.last);
+  if (ease) {
+    const at = new Date().toISOString();
+    const recs = [];
+    for (const [u, unit] of Object.entries(PLANS[me].units)) unit.exercises.forEach((e, i) => {
+      const key = `${u}${i + 1}`, cur = levelOf(state.levels, me, key);
+      if (cur > -1) recs.push({ id: `${me}:${key}`, person: me, key, level: cur - 1, at, auto: true, ease: true });
+    });
+    if (recs.length) { state.levels = mergeLevels(state.levels, recs); changed(); }
+    toast(recs.length ? 'Alles eine Stufe leichter' : 'Schon auf der leichtesten Stufe');
+  }
+  render();
 }
 const RATE = [[1, 'Zu leicht'], [0, 'Passt'], [-1, 'Zu schwer']];
 function rateTick(me) {
@@ -263,7 +291,7 @@ function runView() {
     const e = ex[nw.i];
     return `<div class="run-next"><span class="nx-label">${label}</span><span class="nx-fig">${figureSvg(e.fig, { still: true, label: '' })}</span><b>${esc(e.name)}</b>${nw.round !== st.round && st.kind !== 'warm' ? `<small>Runde ${nw.round}</small>` : ''}</div>`;
   };
-  const enter = state.enter && !reduced ? ' enter' : '';
+  const enter = state.enter && !reduced ? (state.enter === 'back' ? ' enter back' : ' enter') : '';
   state.enter = false;
   const top = `<div class="run-top"><div class="segs" aria-hidden="true">${segs}</div><button class="run-x" data-act="runmenu" aria-label="Training beenden">${I.x}</button></div>`;
 
@@ -335,6 +363,17 @@ function weeksStrip(p) {
   return `<div class="weeks" role="img" aria-label="Einheiten pro Woche, letzte 8 Wochen">${cols.join('')}</div>`;
 }
 
+// Wo jede Übung gerade steht und seit wann.
+function levelsCard(who) {
+  const units = Object.entries(PLANS[who].units);
+  return `<section class="card lv-card p-${who}"><h2>Stufen</h2>${units.map(([u, unit]) => `<h3>Einheit ${u}</h3><ul class="lv-list">${unit.exercises.map((e, i) => {
+    const key = `${u}${i + 1}`, lvl = levelOf(state.levels, who, key), max = maxLevel(e);
+    const rec = state.levels.find((l) => l.id === `${who}:${key}`);
+    const dots = Array.from({ length: max + 2 }, (_, k) => `<i class="${k <= lvl + 1 ? 'on' : ''}"></i>`).join('');
+    return `<li><span class="lv-name">${esc(e.name)}<small>${esc(stepTarget(e, lvl))}</small></span><span class="lv-at"><b>Stufe ${lvl + 2}</b><span class="lv-dots" aria-hidden="true">${dots}</span>${rec ? `<small>seit ${dayShort(localDate(new Date(rec.at)))}</small>` : ''}</span></li>`;
+  }).join('')}</ul>`).join('')}</section>`;
+}
+
 function progressView() {
   const who = state.look, p = PLANS[who];
   const mine = who === state.me;
@@ -361,6 +400,7 @@ ${month.length ? `<div class="entries">${month.slice().reverse().map((t) => mine
 <p class="small">${left > 0 ? `Diese Woche ${left === 1 ? 'fehlt noch 1 Einheit' : `fehlen noch ${left} Einheiten`}.` : 'Wochenziel geschafft.'}${best > s ? ` Bisher am längsten: ${best} Wochen.` : ''}</p>
 ${weeksStrip(who)}
 </section>
+${levelsCard(who)}
 <section class="card p-${who}">
 <h2>Abzeichen <span class="muted">${got} von ${list.length}</span></h2>
 <ul class="badges">${list.map((b) => `<li class="${b.got ? 'got' : ''}">${coin(b)}<b>${esc(b.title)}</b><small>${esc(b.hint)}</small></li>`).join('')}</ul>
@@ -546,13 +586,26 @@ function runClock() {
     const left = Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
     const el = root.querySelector('.ring');
     if (el) {
-      el.querySelector('.ring-num').textContent = left;
+      const num = el.querySelector('.ring-num');
+      if (num.textContent !== String(left)) {
+        num.textContent = left;
+        if (left > 0 && left <= 3 && !reduced) { el.classList.add('final'); num.classList.remove('tick'); void num.offsetWidth; num.classList.add('tick'); }
+      }
       el.querySelector('.arc').style.strokeDashoffset = (1 - Math.max(0, r.end - Date.now()) / (r.total * 1000)).toFixed(4);
     }
-    if (left === 0 && state.run === r) { clearInterval(clockId); clockId = null; navigator.vibrate?.([200, 100, 200]); beep(); advance(); }
+    if (left === 0 && state.run === r) { clearInterval(clockId); clockId = null; navigator.vibrate?.([200, 100, 200]); beep(); flash(r.person); advance(); }
   };
   clockId = setInterval(step, 200);
   step();
+}
+
+// Am Ende eines Countdowns leuchtet der Bildschirm kurz auf (für stumme iPhones).
+function flash(person) {
+  if (reduced) return;
+  const f = document.createElement('div');
+  f.className = `flash p-${person}`;
+  f.addEventListener('animationend', () => f.remove());
+  document.body.append(f);
 }
 
 function startRun() {
@@ -570,14 +623,25 @@ function goStep(k) {
   if (st.kind === 'pause') { r.total = PLANS[r.person].pause[1]; r.end = Date.now() + r.total * 1000; } else { r.end = null; r.total = 60; }
   state.open.clear(); saveRun(); render(); window.scrollTo(0, 0);
 }
-function advance() { if (state.run) { navigator.vibrate?.(20); state.enter = true; goStep(state.run.step + 1); } }
+// Schritt wechseln: der alte gleitet hinaus, der neue herein (zurück: in die andere Richtung).
+function slideTo(k, back = false) {
+  const sec = root.querySelector('.run');
+  const go = () => { if (state.run) { state.enter = back ? 'back' : true; goStep(k); } };
+  if (reduced || !sec) { go(); return; }
+  if (sec.classList.contains('leave')) return;
+  sec.classList.remove('enter', 'back');
+  sec.classList.add('leave');
+  if (back) sec.classList.add('back');
+  setTimeout(go, 260);
+}
+function advance() { if (state.run) { navigator.vibrate?.(20); slideTo(state.run.step + 1); } }
 // „Geschafft“: Haken hüpft kurz, der Schritt gleitet nach links weg, der nächste kommt von rechts.
 function doneTap(btn) {
   const sec = root.querySelector('.run');
-  if (reduced || !sec || sec.classList.contains('leave')) { if (!sec?.classList.contains('leave')) advance(); return; }
+  if (sec?.classList.contains('leave')) return;
+  if (reduced || !sec) { advance(); return; }
   btn.classList.add('tapped');
-  setTimeout(() => sec.classList.add('leave'), 160);
-  setTimeout(advance, 420);
+  setTimeout(advance, 160);
 }
 
 function finishRun(mini = false) {
@@ -681,10 +745,12 @@ root.addEventListener('click', async (e) => {
   }
   if (act === 'rate') { state.rate = { ...(state.rate || {}), [el.dataset.key]: Number(el.dataset.v) }; render(); }
   if (act === 'ratedone') rateDone();
+  if (act === 'brkyes') breakDone(true);
+  if (act === 'brkno') breakDone(false);
   if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');
   if (act === 'start') startRun();
   if (act === 'next') { if (Date.now() - lastNext < 800) return; lastNext = Date.now(); doneTap(el); }
-  if (act === 'back' && state.run) goStep(state.run.step - 1);
+  if (act === 'back' && state.run) slideTo(state.run.step - 1, true);
   if (act === 'warmgo' && state.run) { unlockAudio(); const sec = warmupSeconds(PLANS[state.run.person].warmup); state.run.total = sec; state.run.end = Date.now() + sec * 1000; saveRun(); render(); }
   if (act === 'plus' && state.run?.end) { state.run.end += 15000; state.run.total += 15; saveRun(); runClock(); }
   if (act === 'runmenu') runMenu();
