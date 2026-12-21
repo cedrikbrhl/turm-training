@@ -173,31 +173,77 @@ p { margin: 0; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* Leuchtender Rand: ein heller Lichtschein wandert um den Knopf zum nächsten Schritt */
-@property --glow-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-/* Feiner Lichtbogen, der auf dem Rand um den Knopf läuft */
+/* Feiner Lichtbogen auf dem Knopfrand. Gedreht wird nur eine fertige Fläche (läuft auf der Grafikkarte, ohne Neuzeichnen). */
 .go.glow { position: relative; }
-.go.glow::before, .go.glow::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: conic-gradient(from var(--glow-a), transparent 0%, rgba(255,255,255,.95) 10%, transparent 20%);
+.glow-ring {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; padding: 2px;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
-  padding: 2px;
-  animation: glow-spin 2.6s infinite;
 }
-/* gleicher Takt wie die Figuren: schnell hoch, langsam zurück; Halteübungen halb-halb */
-.go.glow-hold::before, .go.glow-hold::after { animation-name: glow-spin-hold; animation-duration: 3.2s; }
-/* derselbe Bogen leicht weichgezeichnet, damit er sanft schimmert */
-.go.glow::after { inset: -1px; padding: 3px; filter: blur(3px); opacity: .7; }
+.glow-ring.soft { inset: -1px; padding: 3px; filter: blur(3px); opacity: .7; }
+.glow-ring i {
+  position: absolute; left: 50%; top: 50%; width: 110%; aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0%, rgba(255,255,255,.95) 10%, transparent 20%);
+  transform: translate(-50%, -50%); will-change: transform;
+  animation: glow-spin 2.6s linear infinite;
+}
+/* gleicher Takt wie die Figuren; Tempo schwankt weich, ohne anzuhalten */
+.glow-hold .glow-ring i { animation-name: glow-spin-hold; animation-duration: 3.2s; }
 @keyframes glow-spin {
-  0% { --glow-a: 0deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
-  35% { --glow-a: 180deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
-  100% { --glow-a: 360deg; }
+  0.00% { transform: translate(-50%, -50%) rotate(0.0deg); }
+  4.17% { transform: translate(-50%, -50%) rotate(18.8deg); }
+  8.33% { transform: translate(-50%, -50%) rotate(38.9deg); }
+  12.50% { transform: translate(-50%, -50%) rotate(60.0deg); }
+  16.67% { transform: translate(-50%, -50%) rotate(81.6deg); }
+  20.83% { transform: translate(-50%, -50%) rotate(103.3deg); }
+  25.00% { transform: translate(-50%, -50%) rotate(124.7deg); }
+  29.17% { transform: translate(-50%, -50%) rotate(145.2deg); }
+  33.33% { transform: translate(-50%, -50%) rotate(164.6deg); }
+  37.50% { transform: translate(-50%, -50%) rotate(182.5deg); }
+  41.67% { transform: translate(-50%, -50%) rotate(198.7deg); }
+  45.83% { transform: translate(-50%, -50%) rotate(213.2deg); }
+  50.00% { transform: translate(-50%, -50%) rotate(225.9deg); }
+  54.17% { transform: translate(-50%, -50%) rotate(237.1deg); }
+  58.33% { transform: translate(-50%, -50%) rotate(247.0deg); }
+  62.50% { transform: translate(-50%, -50%) rotate(255.9deg); }
+  66.67% { transform: translate(-50%, -50%) rotate(264.3deg); }
+  70.83% { transform: translate(-50%, -50%) rotate(272.6deg); }
+  75.00% { transform: translate(-50%, -50%) rotate(281.3deg); }
+  79.17% { transform: translate(-50%, -50%) rotate(290.7deg); }
+  83.33% { transform: translate(-50%, -50%) rotate(301.3deg); }
+  87.50% { transform: translate(-50%, -50%) rotate(313.5deg); }
+  91.67% { transform: translate(-50%, -50%) rotate(327.2deg); }
+  95.83% { transform: translate(-50%, -50%) rotate(342.8deg); }
+  100.00% { transform: translate(-50%, -50%) rotate(360.0deg); }
 }
 @keyframes glow-spin-hold {
-  0% { --glow-a: 0deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
-  50% { --glow-a: 180deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
-  100% { --glow-a: 360deg; }
+  0.00% { transform: translate(-50%, -50%) rotate(0.0deg); }
+  4.17% { transform: translate(-50%, -50%) rotate(15.5deg); }
+  8.33% { transform: translate(-50%, -50%) rotate(31.9deg); }
+  12.50% { transform: translate(-50%, -50%) rotate(49.2deg); }
+  16.67% { transform: translate(-50%, -50%) rotate(67.2deg); }
+  20.83% { transform: translate(-50%, -50%) rotate(85.6deg); }
+  25.00% { transform: translate(-50%, -50%) rotate(104.3deg); }
+  29.17% { transform: translate(-50%, -50%) rotate(123.0deg); }
+  33.33% { transform: translate(-50%, -50%) rotate(141.5deg); }
+  37.50% { transform: translate(-50%, -50%) rotate(159.5deg); }
+  41.67% { transform: translate(-50%, -50%) rotate(176.7deg); }
+  45.83% { transform: translate(-50%, -50%) rotate(193.2deg); }
+  50.00% { transform: translate(-50%, -50%) rotate(208.6deg); }
+  54.17% { transform: translate(-50%, -50%) rotate(223.2deg); }
+  58.33% { transform: translate(-50%, -50%) rotate(236.7deg); }
+  62.50% { transform: translate(-50%, -50%) rotate(249.5deg); }
+  66.67% { transform: translate(-50%, -50%) rotate(261.5deg); }
+  70.83% { transform: translate(-50%, -50%) rotate(273.0deg); }
+  75.00% { transform: translate(-50%, -50%) rotate(284.3deg); }
+  79.17% { transform: translate(-50%, -50%) rotate(295.6deg); }
+  83.33% { transform: translate(-50%, -50%) rotate(307.2deg); }
+  87.50% { transform: translate(-50%, -50%) rotate(319.2deg); }
+  91.67% { transform: translate(-50%, -50%) rotate(331.9deg); }
+  95.83% { transform: translate(-50%, -50%) rotate(345.5deg); }
+  100.00% { transform: translate(-50%, -50%) rotate(360.0deg); }
 }
+
 
 /* Training Schritt für Schritt */
 .run { display: grid; gap: 14px; }
