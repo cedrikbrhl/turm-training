@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-14';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-14';
-import { createSync, readLinkToken } from './sync.js?v=2-14';
-import { figureSvg, figureTempo } from './figures.js?v=2-14';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-14';
+import { PLANS, PEOPLE } from './plans.js?v=2-15';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-15';
+import { createSync, readLinkToken } from './sync.js?v=2-15';
+import { figureSvg, figureTempo } from './figures.js?v=2-15';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-15';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -114,7 +114,7 @@ function exerciseCard(p, u, e, i, { editable }) {
   const lvl = levelOf(state.levels, p, key);
   const target = stepTarget(e, lvl);
   return `<li class="ex${lvl >= 1 ? ' up' : lvl === -1 ? ' down' : ''}">
-<div class="ex-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(p, u, i)}</div>
+<div class="ex-fig">${figureSvg(e.fig, { label: `Figur: ${e.name}` })}${helpBtn(p, u, i)}</div>
 <div class="ex-body">
 <h3><span class="n">${i + 1}</span>${esc(e.name)}</h3>
 <p class="target">${esc(target)}${newLevel(p, u, key) ? '<span class="new-lv">Neue Stufe</span>' : ''}</p>
@@ -131,7 +131,7 @@ function helpSheet(p, u, i) {
   const el = document.createElement('div');
   el.className = `sheet-bg p-${p}`;
   el.innerHTML = `<div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
-<div class="help-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
+<div class="help-fig">${figureSvg(e.fig, { label: `Figur: ${e.name}` })}</div>
 <h2 id="sh-t">${esc(e.name)}</h2><p class="help-how">${esc(e.how)}</p>
 <dl>${Array.from({ length: maxLevel(e) + 2 }, (_, k) => k - 1).map((l) => `<div${l === cur ? ' class="cur"' : ''}><dt>Stufe ${l + 2}</dt><dd>${esc(stepTarget(e, l))}</dd></div>`).join('')}</dl>
 <button class="go" data-sheet="ok">Alles klar</button></div>`;
@@ -291,7 +291,7 @@ function runView() {
     const e = ex[nw.i];
     return `<div class="run-next"><span class="nx-label">${label}</span><span class="nx-fig">${figureSvg(e.fig, { still: true, label: '' })}</span><b>${esc(e.name)}</b>${nw.round !== st.round && st.kind !== 'warm' ? `<small>Runde ${nw.round}</small>` : ''}</div>`;
   };
-  const enter = state.enter && !reduced ? (state.enter === 'back' ? ' enter back' : ' enter') : '';
+  const enter = state.enter ? (state.enter === 'back' ? ' enter back' : ' enter') : '';
   state.enter = false;
   const top = `<div class="run-top"><div class="segs" aria-hidden="true">${segs}</div><button class="run-x" data-act="runmenu" aria-label="Training beenden">${I.x}</button></div>`;
 
@@ -299,7 +299,7 @@ function runView() {
     const moves = warmupMoves(p.warmup);
     return `<section class="run run-warm${enter}">${top}
 <p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
-<ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: reduced, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
+<ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
 ${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">${warmupSeconds(p.warmup) / 60 === 1 ? '1 Minute' : `${warmupSeconds(p.warmup) / 60} Minuten`} starten</button>`}
 <button class="go glow big" data-act="next">${I.check}Aufgewärmt${GLOW}</button>
 ${teaser('Danach')}
@@ -321,7 +321,7 @@ ${teaser('Als Nächstes')}
   const beforePause = steps[r.step + 1]?.kind === 'pause';
   return `<section class="run run-ex${lvl >= 1 ? ' up' : ''}${enter}">${top}
 <p class="run-where"><b>Runde ${st.round} von ${ROUNDS}</b><span>Übung ${st.i + 1} von ${ex.length}</span></p>
-<div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
+<div class="run-fig">${figureSvg(e.fig, { label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}${newLevel(r.person, r.unit, key) ? '<span class="new-lv">Neue Stufe</span>' : ''}</p>
 ${e.fig === 'shouldertap' ? '<p class="run-side">Abwechselnd links und rechts</p>' : /\/Seite/.test(e.reps) ? '<p class="run-side">Erst links, dann rechts</p>' : ''}
@@ -589,7 +589,7 @@ function runClock() {
       const num = el.querySelector('.ring-num');
       if (num.textContent !== String(left)) {
         num.textContent = left;
-        if (left > 0 && left <= 3 && !reduced) { el.classList.add('final'); num.classList.remove('tick'); void num.offsetWidth; num.classList.add('tick'); }
+        if (left > 0 && left <= 3) { el.classList.add('final'); num.classList.remove('tick'); void num.offsetWidth; num.classList.add('tick'); }
       }
       el.querySelector('.arc').style.strokeDashoffset = (1 - Math.max(0, r.end - Date.now()) / (r.total * 1000)).toFixed(4);
     }
@@ -601,7 +601,6 @@ function runClock() {
 
 // Am Ende eines Countdowns leuchtet der Bildschirm kurz auf (für stumme iPhones).
 function flash(person) {
-  if (reduced) return;
   const f = document.createElement('div');
   f.className = `flash p-${person}`;
   f.addEventListener('animationend', () => f.remove());
@@ -627,7 +626,7 @@ function goStep(k) {
 function slideTo(k, back = false) {
   const sec = root.querySelector('.run');
   const go = () => { if (state.run) { state.enter = back ? 'back' : true; goStep(k); } };
-  if (reduced || !sec) { go(); return; }
+  if (!sec) { go(); return; }
   if (sec.classList.contains('leave')) return;
   sec.classList.remove('enter', 'back');
   sec.classList.add('leave');
@@ -639,7 +638,7 @@ function advance() { if (state.run) { navigator.vibrate?.(20); slideTo(state.run
 function doneTap(btn) {
   const sec = root.querySelector('.run');
   if (sec?.classList.contains('leave')) return;
-  if (reduced || !sec) { advance(); return; }
+  if (!sec) { advance(); return; }
   btn.classList.add('tapped');
   setTimeout(advance, 160);
 }

@@ -404,8 +404,8 @@ html, button, a, input, label { touch-action: manipulation; }
 .buddy-team b { font-weight: 900; }
 
 /* Geschafft: Haken hüpft, Schritt gleitet weg, der nächste herein */
-.run .go.tapped svg { animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
-@keyframes pop { 40% { transform: scale(1.45) rotate(-8deg); } }
+.run .go.tapped svg { animation: check-pop .3s cubic-bezier(.3,1.6,.5,1); }
+@keyframes check-pop { 40% { transform: scale(1.45) rotate(-8deg); } }
 .run.enter > :not(.run-top) { animation: enter .38s cubic-bezier(.2,.9,.3,1) both; }
 .run.enter > :nth-child(3) { animation-delay: .03s; }
 .run.enter > :nth-child(n+4) { animation-delay: .06s; }
@@ -581,8 +581,14 @@ html, button, a, input, label { touch-action: manipulation; }
   .wrap { max-width: 640px; padding-top: 32px; }
   .ex { grid-template-columns: 116px 1fr; }
 }
+/* „Bewegung reduzieren“ am iPhone: Figuren und Lichtbogen laufen weiter (sie zeigen die Übung),
+   alles Gleitende wird zu ruhigem Ein- und Ausblenden. Seit 21.12.2026 (Fassung 2-15). */
 @media (prefers-reduced-motion: reduce) {
   .segs i.now { animation: none; background: var(--c-limb); }
-  *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; }
-  .st.fresh { stroke-dashoffset: 0; }
+  .st.fresh { animation: none; stroke-dashoffset: 0; }
+  .run.enter > :not(.run-top), .run.enter.back > :not(.run-top), .ring-num.tick, .sheet, .toast { animation-name: fade; }
+  .run.leave > :not(.run-top), .run.leave.back > :not(.run-top) { animation-name: fade-out; }
+  .run .go.tapped svg, .shake { animation: none; }
+  * { transition-duration: .01ms !important; }
 }
+@keyframes fade-out { to { opacity: 0; } }
