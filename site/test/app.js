@@ -3,9 +3,10 @@ import { PLANS, PEOPLE } from './plans.js';
 import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js';
 import { createSync, readLinkToken } from './sync.js';
 import { figureSvg } from './figures.js';
+import { buildSteps, warmupMoves, roundsDone, nextWork, ROUNDS } from './run.js';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
-const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last' };
+const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
@@ -20,9 +21,8 @@ const state = {
   ticks: readList(KEY.ticks),
   levels: readList(KEY.levels),
   unit: null,
-  rounds: new Set(),
+  run: null, // laufende Einheit: { person, unit, date, step, end, total }
   open: new Set(), // aufgeklappte Übungen
-  timer: null,
   fresh: null, // id des eben gesetzten Strichs (zeichnet sich ein)
   rev: 0,
   sync: { busy: false, error: null },
@@ -38,14 +38,24 @@ function save() { store.set(KEY.ticks, JSON.stringify(state.ticks)); store.set(K
 
 /* ---------- Symbole ---------- */
 const I = {
-  heute: '<svg viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M6 6h12M6 14h5M13 14h5"/></svg>',
-  plan: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
-  fort: '<svg viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 4v16M17 4v16M3 17 20 7"/></svg>',
-  mehr: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
-  timer: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z" fill="currentColor" stroke="none"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   warm: '<svg viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1 2.5 2 3 0-3 0-6 1-8.5Z"/></svg>',
   swap: '<svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+};
+
+// Leiste unten im Stil der iPhone-Apps: Umriss, gewählt gefüllt.
+const TAB = {
+  heute: ['<path d="M12 3c.8 2.8 4.8 4.9 4.8 10a4.8 4.8 0 0 1-9.6 0c0-2.1 1-3.6 2-4.6.3 1.6 1 2.5 2 3 0-3-.2-5.6.8-8.4Z"/>',
+    '<path class="f" d="M12 3c.8 2.8 4.8 4.9 4.8 10a4.8 4.8 0 0 1-9.6 0c0-2.1 1-3.6 2-4.6.3 1.6 1 2.5 2 3 0-3-.2-5.6.8-8.4Z"/>'],
+  plan: ['<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9.5 3h5v2.5h-5zM9 10h6M9 14h6M9 18h3"/>',
+    '<rect class="f" x="5" y="4" width="14" height="17" rx="3"/><path class="cut" d="M9 10h6M9 14h6M9 18h3"/><path class="f" d="M9.5 2.5h5v3h-5z"/>'],
+  fort: ['<rect x="4" y="12" width="4" height="8" rx="1.3"/><rect x="10" y="7" width="4" height="13" rx="1.3"/><rect x="16" y="3.5" width="4" height="16.5" rx="1.3"/>',
+    '<rect class="f" x="4" y="12" width="4" height="8" rx="1.3"/><rect class="f" x="10" y="7" width="4" height="13" rx="1.3"/><rect class="f" x="16" y="3.5" width="4" height="16.5" rx="1.3"/>'],
+  mehr: ['<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.6c1.3-2.3 3.4-3.4 5.7-3.4s4.4 1.1 5.7 3.4"/>',
+    '<circle class="f" cx="12" cy="12" r="9.6"/><circle class="cut-f" cx="12" cy="10" r="3.2"/><path class="cut-f" d="M6.6 19c1.3-2.4 3.2-3.6 5.4-3.6s4.1 1.2 5.4 3.6A9 9 0 0 1 12 21a9 9 0 0 1-5.4-2Z"/>'],
 };
 
 /* ---------- Bausteine ---------- */
@@ -85,8 +95,9 @@ function lockView(wrong = false) {
   return `<main class="lock"><form data-form="lock" class="${wrong ? 'shake' : ''}">
 <img src="icon-180.png" alt="" width="88" height="88" class="lock-icon">
 <h1>Turm-Training</h1>
+<input class="sr" type="text" name="user" value="Turm-Training" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
 <label for="code">Kennwort</label>
-<input id="code" type="password" name="code" inputmode="numeric" autocomplete="off" maxlength="8" autofocus>
+<input id="code" type="password" name="code" inputmode="numeric" autocomplete="current-password" maxlength="8" autofocus>
 <button class="go" type="submit">Öffnen</button>
 </form></main>`;
 }
@@ -120,14 +131,13 @@ ${open ? `<div class="how"><p>${esc(e.how)}</p><dl><dt>Leichter</dt><dd>${esc(e.
 }
 
 function todayView() {
+  if (state.run) return runView();
   const me = state.me, p = PLANS[me];
   const next = nextUnit(state.ticks, me);
   const u = state.unit || next;
   const unit = p.units[u];
   const sub = unit.title.split(' · ')[1];
   const month = monthTicks(me);
-  const t = state.timer;
-  const timerLabel = t ? (t.left > 0 ? `${t.left} s` : 'Weiter!') : `${p.pause[1]} s Pause`;
   const today = liveTicks(state.ticks, me).filter((x) => x.date === localDate(new Date()));
   const o = other(me), op = PLANS[o];
   return `<section class="hero">
@@ -140,15 +150,11 @@ function todayView() {
 <div class="hero-week">Diese Woche ${weekDots(me)}</div>
 </section>
 ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) => `Einheit ${x.unit}${x.mini ? ' kurz' : ''}`).join(' und ')}</p>` : ''}
-<details class="warm"><summary>${I.warm}<span>Erst 1 Minute aufwärmen</span>${I.chev}</summary>
-<p>${esc(p.warmup.replace(/^1 Minute: /, ''))}</p><p>${esc(p.flow)}</p></details>
-<div class="tools">
-<div class="rounds" role="group" aria-label="Runden">${[1, 2, 3].map((r) => `<button data-act="round" data-r="${r}" aria-pressed="${state.rounds.has(r)}" aria-label="Runde ${r}">${state.rounds.has(r) ? '✓' : r}</button>`).join('')}</div>
-<button class="timer ${t ? (t.left > 0 ? 'running' : 'over') : ''}" data-act="timer" aria-live="polite">${I.timer}<span>${timerLabel}</span></button>
-</div>
-<ol class="exs">${unit.exercises.map((e, i) => exerciseCard(me, u, e, i, { editable: true })).join('')}</ol>
+<button class="go big start" data-act="start">${I.play}Training starten</button>
+<p class="start-meta">Aufwärmen, dann ${ROUNDS} Runden mit je ${unit.exercises.length} Übungen</p>
+<ol class="preview">${unit.exercises.map((e) => `<li><span class="pv-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}</span><span>${esc(e.name)}</span></li>`).join('')}</ol>
 <div class="finish">
-<button class="go big" data-act="done" data-mini="0">Einheit ${u} geschafft</button>
+<button class="quiet" data-act="done" data-mini="0">Einheit ${u} direkt abhaken</button>
 <button class="quiet" data-act="done" data-mini="1">Nur die kurze Version geschafft</button>
 <p class="small">${esc(p.short)}</p>
 </div>
@@ -158,6 +164,70 @@ ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) =
 ${weekDots(o)}
 <span class="buddy-month"><b>${monthCount(state.ticks, o)}</b> im ${monthLong()}</span>
 </button>`;
+}
+
+/* ---------- Training Schritt für Schritt ---------- */
+function ring(r, label) {
+  const left = r.end ? Math.max(0, Math.ceil((r.end - Date.now()) / 1000)) : r.total;
+  const frac = r.end ? left / r.total : 1;
+  return `<div class="ring${r.end ? ' on' : ''}" role="timer" aria-live="off" aria-label="${label}">
+<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" pathLength="1" style="stroke-dashoffset:${(1 - frac).toFixed(4)}"/></svg>
+<b class="ring-num">${left}</b><span>${label}</span></div>`;
+}
+
+function runView() {
+  const r = state.run, p = PLANS[r.person], ex = p.units[r.unit].exercises;
+  const steps = buildSteps(p, r.unit);
+  const st = steps[r.step];
+  const segs = steps.map((x, k) => (x.kind === 'pause' ? '' : `<i class="${k < r.step ? 'done' : k === r.step ? 'now' : ''}"></i>`)).join('');
+  const nw = nextWork(steps, r.step);
+  const teaser = (label) => {
+    if (!nw) return `<div class="run-next"><span class="nx-label">${label}</span><b>Einheit ${r.unit} geschafft</b></div>`;
+    if (nw.kind !== 'ex') return '';
+    const e = ex[nw.i];
+    return `<div class="run-next"><span class="nx-label">${label}</span><span class="nx-fig">${figureSvg(e.fig, { still: true, label: '' })}</span><b>${esc(e.name)}</b>${nw.round !== st.round && st.kind !== 'warm' ? `<small>Runde ${nw.round}</small>` : ''}</div>`;
+  };
+  const top = `<div class="run-top"><div class="segs" aria-hidden="true">${segs}</div><button class="run-x" data-act="runmenu" aria-label="Training beenden">${I.x}</button></div>`;
+
+  if (st.kind === 'warm') {
+    const moves = warmupMoves(p.warmup);
+    return `<section class="run run-warm">${top}
+<p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
+<ul class="moves">${moves.map((m) => `<li><b>${m.n}</b><span>${esc(m.name)}</span></li>`).join('')}</ul>
+${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">1 Minute starten</button>`}
+<button class="go big" data-act="next">${I.check}Aufgewärmt</button>
+${teaser('Danach')}
+</section>`;
+  }
+  if (st.kind === 'pause') {
+    return `<section class="run run-pause">${top}
+<p class="run-where"><b>Runde ${st.round} geschafft</b><span>noch ${ROUNDS - st.round}</span></p>
+${ring(r, 'Pause')}
+<div class="row two"><button class="quiet" data-act="plus">+15 s</button><button class="go" data-act="next">Weiter</button></div>
+${teaser('Als Nächstes')}
+</section>`;
+  }
+  const e = ex[st.i];
+  const key = `${r.unit}${st.i + 1}`;
+  const lvl = levelOf(state.levels, r.person, key);
+  const target = lvl === -1 ? e.easier : lvl === 1 ? e.harder : e.reps;
+  const id = `${r.person}-${key}`;
+  const open = state.open.has(id);
+  const seg = ['Leichter', 'Normal', 'Schwerer'].map((label, k) => `<button type="button" data-act="level" data-key="${key}" data-v="${k - 1}" aria-pressed="${lvl === k - 1}">${label}</button>`).join('');
+  const last = !nw;
+  const beforePause = steps[r.step + 1]?.kind === 'pause';
+  return `<section class="run run-ex${lvl === 1 ? ' up' : ''}">${top}
+<p class="run-where"><b>Runde ${st.round} von ${ROUNDS}</b><span>Übung ${st.i + 1} von ${ex.length}</span></p>
+<div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
+<h1 class="run-name">${esc(e.name)}</h1>
+<p class="run-target">${esc(target)}</p>
+<div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
+<button class="how-btn" data-act="how" data-id="${id}" aria-expanded="${open}">Wie geht das?${I.chev}</button>
+${open ? `<div class="how"><p>${esc(e.how)}</p><dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl></div>` : ''}
+<button class="go big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
+${last ? '' : beforePause ? `<div class="run-next"><span class="nx-label">Danach</span><b>${p.pause[1]} s Pause</b></div>` : teaser('Danach')}
+${r.step > 1 ? '<button class="back" data-act="back">Zurück</button>' : ''}
+</section>`;
 }
 
 function chooser(view) {
@@ -260,7 +330,7 @@ ${token ? '<button class="quiet danger" data-act="forget">Schlüssel von diesem 
 function tabbar() {
   const tabs = [['heute', 'Heute'], ['plan', 'Plan'], ['fort', 'Fortschritt'], ['mehr', 'Mehr']];
   const warn = !store.get(KEY.token) || state.sync.error?.kind === 'auth';
-  return `<nav class="tabbar" aria-label="Bereiche">${tabs.map(([id, label]) => `<button data-act="view" data-v="${id}" ${state.view === id ? 'aria-current="page"' : ''}>${I[id]}<span>${label}</span>${id === 'mehr' && warn ? '<i class="dot" aria-label="Abgleich prüfen"></i>' : ''}</button>`).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="Bereiche">${tabs.map(([id, label]) => `<button data-act="view" data-v="${id}" ${state.view === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB[id][state.view === id ? 1 : 0]}</svg><span>${label}</span>${id === 'mehr' && warn ? '<i class="dot" aria-label="Abgleich prüfen"></i>' : ''}</button>`).join('')}</nav>`;
 }
 
 function render() {
@@ -276,6 +346,7 @@ function render() {
   if (keepTok) root.querySelector('#tok').value = keepTok;
   root.querySelectorAll('details.warm').forEach((d, i) => { if (warmOpen[i]) d.open = true; });
   state.fresh = null;
+  runClock();
 }
 
 /* ---------- Belohnung ---------- */
@@ -344,23 +415,119 @@ async function syncNow({ quiet = true } = {}) {
 
 function changed() { state.rev++; save(); store.set(KEY.dirty, '1'); render(); syncNow(); }
 
-/* ---------- Pause-Uhr ---------- */
-function toggleTimer() {
-  if (state.timer) { clearInterval(state.timer.id); state.timer = null; render(); return; }
-  const secs = PLANS[state.me].pause[1];
-  const timer = { left: secs, end: Date.now() + secs * 1000 };
-  timer.id = setInterval(() => {
-    timer.left = Math.max(0, Math.ceil((timer.end - Date.now()) / 1000));
-    if (timer.left === 0) {
-      clearInterval(timer.id);
-      navigator.vibrate?.([200, 100, 200]);
-      setTimeout(() => { if (state.timer === timer) { state.timer = null; render(); } }, 4000);
+/* ---------- Ablauf, Pause-Uhr, Ton ---------- */
+function saveRun() { store.set(KEY.run, state.run ? JSON.stringify(state.run) : null); }
+function loadRun() {
+  try {
+    const r = JSON.parse(store.get(KEY.run) || 'null');
+    if (!r || r.person !== state.me || r.date !== localDate(new Date()) || !PLANS[r.person].units[r.unit]) return null;
+    return r.step < buildSteps(PLANS[r.person], r.unit).length ? r : null;
+  } catch { return null; }
+}
+
+let audio = null;
+function beep() { // kurzer Doppelton, denn am iPhone vibriert eine Website nicht
+  try {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    [0, 0.22].forEach((d, k) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = k ? 1046 : 784; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
+      o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2);
+    });
+  } catch {}
+}
+function unlockAudio() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
+}
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wake && navigator.wakeLock && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    if (!on && wake) { await wake.release(); wake = null; }
+  } catch { wake = null; }
+}
+
+let clockId = null;
+function runClock() {
+  clearInterval(clockId); clockId = null;
+  const r = state.run;
+  if (!r || !r.end) return;
+  const step = () => {
+    const left = Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
+    const el = root.querySelector('.ring');
+    if (el) {
+      el.querySelector('.ring-num').textContent = left;
+      el.querySelector('.arc').style.strokeDashoffset = (1 - Math.max(0, r.end - Date.now()) / (r.total * 1000)).toFixed(4);
     }
-    const btn = root.querySelector('.timer');
-    if (btn) { btn.querySelector('span').textContent = timer.left > 0 ? `${timer.left} s` : 'Weiter!'; btn.className = `timer ${timer.left > 0 ? 'running' : 'over'}`; }
-  }, 250);
-  state.timer = timer;
-  render();
+    if (left === 0 && state.run === r) { clearInterval(clockId); clockId = null; navigator.vibrate?.([200, 100, 200]); beep(); advance(); }
+  };
+  clockId = setInterval(step, 200);
+  step();
+}
+
+function startRun() {
+  unlockAudio(); keepAwake(true);
+  const me = state.me;
+  state.run = { person: me, unit: state.unit || nextUnit(state.ticks, me), date: localDate(new Date()), step: 0, end: null, total: 60 };
+  state.open.clear(); saveRun(); render(); window.scrollTo(0, 0);
+}
+
+function goStep(k) {
+  const r = state.run, steps = buildSteps(PLANS[r.person], r.unit);
+  if (k >= steps.length) { finishRun(); return; }
+  r.step = Math.max(0, k);
+  const st = steps[r.step];
+  if (st.kind === 'pause') { r.total = PLANS[r.person].pause[1]; r.end = Date.now() + r.total * 1000; } else { r.end = null; r.total = 60; }
+  state.open.clear(); saveRun(); render(); window.scrollTo(0, 0);
+}
+function advance() { if (state.run) { navigator.vibrate?.(20); goStep(state.run.step + 1); } }
+
+function finishRun(mini = false) {
+  const unit = state.run.unit;
+  state.run = null; saveRun(); keepAwake(false);
+  tickUnit(unit, mini);
+}
+function endRun() { state.run = null; saveRun(); keepAwake(false); render(); window.scrollTo(0, 0); }
+
+function runMenu() {
+  const r = state.run, done = roundsDone(buildSteps(PLANS[r.person], r.unit), r.step);
+  const el = document.createElement('div');
+  el.className = 'sheet-bg';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><h2 id="sh-t">Training beenden?</h2>
+<p>${done ? `${done} ${done === 1 ? 'Runde' : 'Runden'} geschafft.` : 'Noch keine Runde geschafft.'}</p>
+${done ? '<button class="go" data-sheet="short">Als kurze Version abhaken</button>' : ''}
+<button class="quiet wide" data-sheet="quit">Ohne Strich beenden</button>
+<button class="quiet wide plain" data-sheet="stay">Weitermachen</button></div>`;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sheet]');
+    if (e.target !== el && !b) return;
+    el.remove();
+    if (b?.dataset.sheet === 'short') finishRun(true);
+    if (b?.dataset.sheet === 'quit') endRun();
+  });
+  document.body.append(el);
+  el.querySelector('[data-sheet]').focus();
+}
+
+function tickUnit(unit, mini) {
+  const me = state.me, p = PLANS[me];
+  const before = badges(state.ticks, state.levels, me, badgeOpts(me));
+  const weekBefore = weekCount(state.ticks, me);
+  const tick = newTick(me, unit, mini);
+  state.ticks = mergeTicks(state.ticks, [tick]);
+  state.fresh = tick.id;
+  state.unit = null; state.open.clear();
+  window.scrollTo(0, 0);
+  changed();
+  navigator.vibrate?.([30, 40, 60]);
+  confetti();
+  const n = monthCount(state.ticks, me);
+  const week = weekBefore < p.perWeek && weekBefore + 1 >= p.perWeek;
+  toast(week ? 'Wochenziel geschafft!' : n === p.goal ? 'Monatsziel geschafft!' : `Strich Nummer ${n} im ${monthLong()}`);
+  const fresh = badges(state.ticks, state.levels, me, badgeOpts(me)).filter((b, i) => b.got && !before[i].got);
+  if (fresh.length) setTimeout(() => celebrate(fresh), reduced ? 0 : 900);
 }
 
 /* ---------- Eingaben ---------- */
@@ -368,7 +535,7 @@ root.addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
   if (form.dataset.form === 'lock') {
-    if (form.code.value.trim() === CODE) { store.set(KEY.ok, '1'); render(); syncNow(); }
+    if (form.code.value.trim() === CODE) { store.set(KEY.ok, '1'); navigator.storage?.persist?.().catch(() => {}); render(); syncNow(); }
     else { root.innerHTML = lockView(true); }
   }
   if (form.dataset.form === 'token') {
@@ -386,11 +553,9 @@ root.addEventListener('click', async (e) => {
   if (!el || el.disabled) return;
   const act = el.dataset.act;
   if (act === 'view') { state.view = el.dataset.v; if (el.dataset.v !== 'heute') state.look = state.look || state.me; render(); window.scrollTo(0, 0); }
-  if (act === 'me') { state.me = el.dataset.p; state.look = state.me; store.set(KEY.me, state.me); state.unit = null; state.rounds.clear(); render(); }
+  if (act === 'me') { state.me = el.dataset.p; state.look = state.me; store.set(KEY.me, state.me); state.unit = null; state.run = loadRun(); render(); }
   if (act === 'look') { state.look = el.dataset.p; if (!el.dataset.stay) { state.view = 'fort'; window.scrollTo(0, 0); } render(); }
   if (act === 'swap') { const cur = state.unit || nextUnit(state.ticks, state.me); state.unit = cur === 'A' ? 'B' : 'A'; render(); }
-  if (act === 'round') { const r = Number(el.dataset.r); state.rounds.has(r) ? state.rounds.delete(r) : state.rounds.add(r); if (state.rounds.has(r)) navigator.vibrate?.(15); render(); }
-  if (act === 'timer') toggleTimer();
   if (act === 'how') { const id = el.dataset.id; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); }
   if (act === 'level') {
     const level = Number(el.dataset.v);
@@ -400,27 +565,13 @@ root.addEventListener('click', async (e) => {
     const fresh = badges(state.ticks, state.levels, state.me, badgeOpts(state.me)).filter((b, i) => b.got && !before[i].got);
     if (fresh.length) { confetti(); celebrate(fresh); }
   }
-  if (act === 'done') {
-    const me = state.me, p = PLANS[me];
-    const unit = state.unit || nextUnit(state.ticks, me);
-    const mini = el.dataset.mini === '1';
-    const before = badges(state.ticks, state.levels, me, badgeOpts(me));
-    const weekBefore = weekCount(state.ticks, me);
-    const tick = newTick(me, unit, mini);
-    state.ticks = mergeTicks(state.ticks, [tick]);
-    state.fresh = tick.id;
-    state.unit = null; state.rounds.clear(); state.open.clear();
-    if (state.timer) { clearInterval(state.timer.id); state.timer = null; }
-    window.scrollTo(0, 0);
-    changed();
-    navigator.vibrate?.([30, 40, 60]);
-    confetti();
-    const n = monthCount(state.ticks, me);
-    const week = weekBefore < p.perWeek && weekBefore + 1 >= p.perWeek;
-    toast(week ? 'Wochenziel geschafft!' : n === p.goal ? 'Monatsziel geschafft!' : `Strich Nummer ${n} im ${monthLong()}`);
-    const fresh = badges(state.ticks, state.levels, me, badgeOpts(me)).filter((b, i) => b.got && !before[i].got);
-    if (fresh.length) setTimeout(() => celebrate(fresh), reduced ? 0 : 900);
-  }
+  if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');
+  if (act === 'start') startRun();
+  if (act === 'next') advance();
+  if (act === 'back' && state.run) goStep(state.run.step - 1);
+  if (act === 'warmgo' && state.run) { unlockAudio(); state.run.total = 60; state.run.end = Date.now() + 60000; saveRun(); render(); }
+  if (act === 'plus' && state.run?.end) { state.run.end += 15000; state.run.total += 15; saveRun(); runClock(); }
+  if (act === 'runmenu') runMenu();
   if (act === 'untick') {
     const t = state.ticks.find((x) => x.id === el.dataset.id);
     if (!t || t.person !== state.me) return;
@@ -451,15 +602,22 @@ function takeLinkToken() {
   const linkToken = readLinkToken(location.hash);
   if (!linkToken) return false;
   store.set(KEY.token, linkToken);
+  store.set(KEY.ok, '1'); // wer den Verbinden-Link hat, braucht das Kennwort nicht mehr
   state.sync.error = null;
   history.replaceState(null, '', location.pathname + location.search); // Schlüssel sofort aus der Adresse
   setTimeout(() => toast('Gerät verbunden'), 300);
   return true;
 }
 takeLinkToken();
+state.run = state.me ? loadRun() : null;
+if (store.get(KEY.ok) === '1') navigator.storage?.persist?.().catch(() => {});
 window.addEventListener('hashchange', () => { if (takeLinkToken()) { render(); syncNow(); } });
 render();
 if (store.get(KEY.ok) === '1') syncNow();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  syncNow();
+  if (state.run) { keepAwake(true); runClock(); }
+});
 window.addEventListener('online', () => syncNow());
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
