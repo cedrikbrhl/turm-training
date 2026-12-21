@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-8';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-8';
-import { createSync, readLinkToken } from './sync.js?v=2-8';
-import { figureSvg, figureTempo } from './figures.js?v=2-8';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-8';
+import { PLANS, PEOPLE } from './plans.js?v=2-9';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-9';
+import { createSync, readLinkToken } from './sync.js?v=2-9';
+import { figureSvg, figureTempo } from './figures.js?v=2-9';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-9';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
@@ -247,6 +247,7 @@ ${teaser('Als Nächstes')}
 <div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}</p>
+${e.fig === 'shouldertap' ? '<p class="run-side">Abwechselnd links und rechts</p>' : /\/Seite/.test(e.reps) ? '<p class="run-side">Erst links, dann rechts</p>' : ''}
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
 <button class="go glow${figureTempo(e.fig) === 'hold' ? ' glow-hold' : ''} big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}${GLOW}</button>
 ${last ? '' : beforePause ? `<div class="run-next"><span class="nx-label">Danach</span><b>${p.pause[1]} s Pause</b></div>` : teaser('Danach')}
@@ -365,7 +366,8 @@ function render() {
   const views = { heute: todayView, plan: planView, fort: progressView, mehr: moreView };
   const keepTok = root.querySelector('#tok')?.value;
   const warmOpen = [...root.querySelectorAll('details.warm')].map((d) => d.open);
-  root.innerHTML = `<div class="wrap view-${state.view}">${views[state.view]()}</div><div class="fade-bottom" aria-hidden="true"></div>${tabbar()}`;
+  const inRun = state.view === 'heute' && !!state.run;
+  root.innerHTML = `<div class="wrap view-${state.view}${inRun ? ' in-run' : ''}">${views[state.view]()}</div>${inRun ? '' : `<div class="fade-bottom" aria-hidden="true"></div>${tabbar()}`}`;
   if (keepTok) root.querySelector('#tok').value = keepTok;
   root.querySelectorAll('details.warm').forEach((d, i) => { if (warmOpen[i]) d.open = true; });
   state.fresh = null;
@@ -485,6 +487,7 @@ async function keepAwake(on) {
 
 const GLOW = '<span class="glow-ring" aria-hidden="true"><i></i></span><span class="glow-ring soft" aria-hidden="true"><i></i></span>';
 
+let lastNext = 0; // zweiter Tipp kurz nach „Geschafft“ zählt nicht (kein versehentliches Überspringen)
 let clockId = null;
 function runClock() {
   clearInterval(clockId); clockId = null;
@@ -628,7 +631,7 @@ root.addEventListener('click', async (e) => {
   }
   if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');
   if (act === 'start') startRun();
-  if (act === 'next') doneTap(el);
+  if (act === 'next') { if (Date.now() - lastNext < 800) return; lastNext = Date.now(); doneTap(el); }
   if (act === 'back' && state.run) goStep(state.run.step - 1);
   if (act === 'warmgo' && state.run) { unlockAudio(); state.run.total = 60; state.run.end = Date.now() + 60000; saveRun(); render(); }
   if (act === 'plus' && state.run?.end) { state.run.end += 15000; state.run.total += 15; saveRun(); runClock(); }

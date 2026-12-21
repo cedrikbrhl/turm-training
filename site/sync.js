@@ -1,6 +1,6 @@
 // Turm-Training: Abgleich über eine Datei in einem privaten GitHub-Repository.
 // Der Schlüssel (fein abgestufter Token, nur dieses Repository, nur Inhalte) liegt nur auf dem Gerät.
-import { mergeTicks, mergeLevels } from './logic.js?v=2-8';
+import { mergeTicks, mergeLevels } from './logic.js?v=2-9';
 
 export class SyncError extends Error {
   constructor(kind, message) {
