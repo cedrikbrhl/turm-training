@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLANS } from '../site/plans.js';
-import { warmupSeconds, warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/run.js';
+import { stepTarget, maxLevel, warmupSeconds, warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/run.js';
 
 test('Aufwärmen wird in Übungen zerlegt', () => {
   assert.deepEqual(warmupMoves(PLANS.cedrik.warmup), [
@@ -38,4 +38,15 @@ test('jede Aufwärmübung bekommt ein Bild', async () => {
   assert.deepEqual(figs('laura'), ['armcircle', 'pullapart', 'scappull', 'scappull']);
   for (const p of ['cedrik', 'laura']) for (const f of figs(p)) assert.ok(FIGURES[f], f);
   assert.equal(warmFig('Hampelmann'), null);
+});
+
+test('Stufenleiter: jede Übung hat 5 Stufen, Zielangabe je Stufe', () => {
+  for (const p of Object.values(PLANS)) for (const u of Object.values(p.units)) for (const e of u.exercises) {
+    assert.equal(maxLevel(e), 3, e.name);
+    for (let l = -1; l <= 3; l++) assert.ok(stepTarget(e, l), `${e.name} ${l}`);
+  }
+  const e = PLANS.cedrik.units.A.exercises[0];
+  assert.equal(stepTarget(e, 0), '5–6');
+  assert.equal(stepTarget(e, 3), '5–6 mit Rucksack (5 kg)');
+  assert.equal(stepTarget(e, 9), stepTarget(e, 3));
 });

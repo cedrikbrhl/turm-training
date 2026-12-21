@@ -166,15 +166,18 @@ export function bestStreak(ticks, person, perWeek, now = new Date()) {
 }
 
 /**
- * Steigern: Einschätzung nach einer Einheit (feel 1 = zu leicht, 0 = passt, -1 = zu schwer).
- * Zweimal hintereinander „zu leicht“ bei derselben Einheit → 'up', zweimal „zu schwer“ → 'down'. Nur Striche nach `since` zählen.
+ * Automatische Stufe nach der Einschätzung je Übung (feel = { A1: 1, A2: 0, … }; 1 zu leicht, 0 passt, -1 zu schwer).
+ * Einmal „zu schwer“ → sofort eine Stufe leichter. „Zu leicht“ → eine Stufe schwerer, wenn schon die letzte Einschätzung
+ * dieser Übung seit der letzten Stufenänderung „zu leicht“ war (also zweimal hintereinander auf derselben Stufe).
+ * `ticks` ohne die gerade bewertete Einheit übergeben.
  */
-export function feelHint(ticks, person, unit, since = '') {
-  const last = liveTicks(ticks, person).filter((t) => t.unit === unit && !t.mini && t.at > since).slice(-2);
-  if (last.length < 2) return null;
-  if (last.every((t) => t.feel === 1)) return 'up';
-  if (last.every((t) => t.feel === -1)) return 'down';
-  return null;
+export function nextLevel(ticks, levels, person, unit, key, rating, max, min = -1) {
+  const cur = levelOf(levels, person, key);
+  if (rating === -1) return Math.max(min, cur - 1);
+  if (rating !== 1) return cur;
+  const since = levels.find((l) => l.id === `${person}:${key}`)?.at || '';
+  const rated = liveTicks(ticks, person).filter((t) => t.unit === unit && !t.mini && t.feel && typeof t.feel === 'object' && t.feel[key] != null && t.at > since);
+  return rated.at(-1)?.feel[key] === 1 ? Math.min(max, cur + 1) : cur;
 }
 
 /** Alle Abzeichen einer Person, mit got = erreicht. */
@@ -194,7 +197,7 @@ export function badges(ticks, levels, person, { goal, perWeek, other }, now = ne
     { id: 'team', glyph: '♥', title: 'Turm-Team', hint: 'Beide trainieren in derselben Woche', got: team },
     { id: 'ten', glyph: '10', title: '10 Einheiten', hint: '10 Einheiten insgesamt', got: total >= 10 },
     { id: 'month', glyph: '★', title: 'Monatsziel', hint: `${goal} Einheiten in einem Monat`, got: [...months.values()].some((c) => c >= goal) },
-    { id: 'harder', glyph: '▲', title: 'Eine Stufe höher', hint: 'Bei einer Übung „Schwerer“ wählen', got: levels.some((l) => l.person === person && l.level === 1) },
+    { id: 'harder', glyph: '▲', title: 'Eine Stufe höher', hint: 'Eine Übung über „Normal“ hinaus steigern', got: levels.some((l) => l.person === person && l.level >= 1) },
     { id: 'streak4', glyph: '4', title: '4 Wochen am Stück', hint: `4 Wochen in Folge je ${perWeek} Einheiten`, got: bestStreak(ticks, person, perWeek, now) >= 4 },
     { id: 'quarter', glyph: '25', title: '25 Einheiten', hint: '25 Einheiten insgesamt', got: total >= 25 },
     { id: 'fifty', glyph: '50', title: '50 Einheiten', hint: '50 Einheiten insgesamt', got: total >= 50 },

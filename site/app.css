@@ -335,6 +335,23 @@ html, button, a, input, label { touch-action: manipulation; }
 .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 3px 8px -2px rgba(42,31,61,.22); }
 .ex.up .seg button[aria-pressed="true"] { background: var(--c); color: #fff; }
 .seg button:disabled { opacity: 1; }
+/* Stufen-Regler: − Stufe 3 von 5 + */
+.stepper { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 999px; padding: 3px; }
+.stepper button { flex: none; width: 52px; height: 40px; border-radius: 999px; background: var(--card); color: var(--c-deep); font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 3px 8px -2px rgba(42,31,61,.22); }
+.stepper button:disabled { background: transparent; box-shadow: none; opacity: .3; }
+.stepper .lv { flex: 1; display: grid; justify-items: center; gap: 5px; padding: 4px 0; }
+.stepper .lv b { font-size: 14px; font-weight: 700; color: var(--ink); }
+.stepper.ro { background: none; padding: 0; }
+.stepper.ro .lv { justify-items: start; }
+.lv-dots { display: flex; gap: 5px; }
+.lv-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--chalk-2); }
+.lv-dots i.on { background: var(--c); }
+.new-lv { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 12px; font-weight: 800; color: #fff; background: var(--c); border-radius: 999px; padding: 3px 9px; letter-spacing: 0; }
+/* Einschätzung nach der Einheit */
+.rate-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rate-list li { display: grid; gap: 6px; }
+.rate-list li > span { font-weight: 700; font-size: 15px; }
+.rate-list .seg button { font-size: 14px; }
 
 /* Figuren */
 .fx { width: 100%; height: 100%; }

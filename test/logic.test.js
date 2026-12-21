@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeTicks, mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, jokerUsed, feelHint, badges, monthCount } from '../site/logic.js';
+import { mergeTicks, mergeLevels, levelOf, weekKey, weekCount, streak, bestStreak, jokerUsed, nextLevel, badges, monthCount } from '../site/logic.js';
 
 let n = 0;
 const t = (person, date, extra = {}) => ({ id: `t${++n}`, person, unit: 'A', mini: false, date, at: `${date}T10:00:00.000Z`, ...extra });
@@ -59,20 +59,33 @@ test('streak: zwei fehlende Wochen im selben Monat fangen neu an', () => {
   assert.equal(jokerUsed(ticks, 'laura', 2, now), false);
 });
 
-test('feelHint: zweimal zu leicht schlägt schwerer vor', () => {
-  const a = t('cedrik', '2026-12-01', { feel: 1 }), b = t('cedrik', '2026-12-03', { feel: 1 });
-  assert.equal(feelHint([a, b], 'cedrik', 'A'), 'up');
-  assert.equal(feelHint([a, b], 'cedrik', 'A', b.at), null); // nach dem Annehmen erst wieder zwei neue
-  assert.equal(feelHint([a, t('cedrik', '2026-12-03', { feel: 0 })], 'cedrik', 'A'), null);
-  assert.equal(feelHint([t('cedrik', '2026-12-01', { feel: -1 }), t('cedrik', '2026-12-05', { feel: -1 })], 'cedrik', 'A'), 'down');
-  assert.equal(feelHint([a, t('cedrik', '2026-12-03', { feel: 1, mini: true })], 'cedrik', 'A'), null);
+test('nextLevel: zweimal zu leicht → schwerer, einmal zu schwer → leichter', () => {
+  const r = (date, feel) => t('cedrik', date, { feel });
+  const levels = [lv('cedrik', 'A1', 0, '2026-12-01T00:00:00Z')];
+  // erste „zu leicht“: noch nichts
+  assert.equal(nextLevel([], levels, 'cedrik', 'A', 'A1', 1, 3), 0);
+  // zweite „zu leicht“ in Folge: hoch
+  assert.equal(nextLevel([r('2026-12-03', { A1: 1 })], levels, 'cedrik', 'A', 'A1', 1, 3), 1);
+  // dazwischen „passt“: nichts
+  assert.equal(nextLevel([r('2026-12-03', { A1: 1 }), r('2026-12-05', { A1: 0 })], levels, 'cedrik', 'A', 'A1', 1, 3), 0);
+  // Bewertung vor der letzten Stufenänderung zählt nicht
+  const changed = [lv('cedrik', 'A1', 1, '2026-12-04T00:00:00Z')];
+  assert.equal(nextLevel([r('2026-12-03', { A1: 1 })], changed, 'cedrik', 'A', 'A1', 1, 3), 1);
+  // oben ist Schluss
+  assert.equal(nextLevel([r('2026-12-05', { A1: 1 })], [lv('cedrik', 'A1', 3, '2026-12-01T00:00:00Z')], 'cedrik', 'A', 'A1', 1, 3), 3);
+  // zu schwer: sofort runter, unten ist Schluss
+  assert.equal(nextLevel([], levels, 'cedrik', 'A', 'A1', -1, 3), -1);
+  assert.equal(nextLevel([], [lv('cedrik', 'A1', -1, '2026-12-01T00:00:00Z')], 'cedrik', 'A', 'A1', -1, 3), -1);
+  // kurze Version und andere Einheit zählen nicht
+  assert.equal(nextLevel([t('cedrik', '2026-12-03', { feel: { A1: 1 }, mini: true })], levels, 'cedrik', 'A', 'A1', 1, 3), 0);
+  assert.equal(nextLevel([t('cedrik', '2026-12-03', { feel: { A1: 1 }, unit: 'B' })], levels, 'cedrik', 'A', 'A1', 1, 3), 0);
 });
 
 test('mergeTicks: nachgetragene Einschätzung setzt sich durch, Löschen bleibt', () => {
   const x = t('laura', '2026-12-10');
-  assert.equal(mergeTicks([x], [{ ...x, feel: 1 }])[0].feel, 1);
-  assert.equal(mergeTicks([{ ...x, feel: 1 }], [x])[0].feel, 1);
-  assert.equal(mergeTicks([{ ...x, deleted: true }], [{ ...x, feel: 1 }])[0].deleted, true);
+  assert.deepEqual(mergeTicks([x], [{ ...x, feel: { A1: 1 } }])[0].feel, { A1: 1 });
+  assert.deepEqual(mergeTicks([{ ...x, feel: { A1: 1 } }], [x])[0].feel, { A1: 1 });
+  assert.equal(mergeTicks([{ ...x, deleted: true }], [{ ...x, feel: { A1: 1 } }])[0].deleted, true);
 });
 
 test('monthCount: nur aktueller Monat', () => {

@@ -47,3 +47,12 @@ export function nextWork(steps, at) {
   for (let k = at + 1; k < steps.length; k++) if (steps[k].kind !== 'pause') return steps[k];
   return null;
 }
+
+/* ---------- Stufen je Übung ---------- */
+// Stufe als Zahl relativ zu Normal: -1 leichter, 0 normal, 1 schwerer, 2 und 3 aus `more`.
+export const MIN_LEVEL = -1;
+export const maxLevel = (e) => 1 + (e.more?.length || 0);
+export function stepTarget(e, lvl) {
+  const l = Math.max(MIN_LEVEL, Math.min(maxLevel(e), lvl));
+  return l === -1 ? e.easier : l === 0 ? e.reps : l === 1 ? e.harder : e.more[l - 2];
+}
