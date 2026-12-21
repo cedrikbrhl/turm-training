@@ -67,6 +67,7 @@ const shapes = (f, J) => {
     front: parts.front.map((l) => line(J, l)).join(' '),
     hx: f1(J.h[0]), hy: f1(J.h[1]),
   };
+  if (f.over) out.hands = [J.w1, J.w2];
   if (f.band) out.band = line(J, f.band);
   out.weights = (f.weights || []).map((n) => J[n]);
   return out;
@@ -80,7 +81,7 @@ const stand = (x, extra = {}) => ({ p: [x, G - L.TH - L.SH], t: -90, l: [90, 90]
 const hang = (narrow) => {
   const hx = narrow ? 8 : 17, by = 17;
   return {
-    view: 'front', props: bar(by),
+    view: 'front', props: '', over: bar(by),
     keys: [
       { p: [50, 60], sh: -2, a1: { to: [50 - hx, by], bend: -1 }, a2: { to: [50 + hx, by], bend: 1 }, l1: [93, 96], l2: [87, 84] },
       { p: [50, 41], sh: 0, a1: { to: [50 - hx, by], bend: -1 }, a2: { to: [50 + hx, by], bend: 1 }, l1: [96, 99], l2: [84, 81] },
@@ -99,7 +100,7 @@ const dips = (band) => ({
 export const FIGURES = {
   pullup: hang(false),
   chinup: {
-    view: 'front', props: bar(17),
+    view: 'front', props: '', over: bar(17),
     keys: [
       { p: [50, 60], sh: -2, a1: { to: [42, 17], via: [42.7, 28.5] }, a2: { to: [58, 17], via: [57.3, 28.5] }, l1: [93, 96], l2: [87, 84] },
       { p: [50, 41], sh: 0, a1: { to: [42, 17], via: [39.5, 29.5] }, a2: { to: [58, 17], via: [60.5, 29.5] }, l1: [97, 102], l2: [83, 78] },
@@ -172,7 +173,7 @@ export const FIGURES = {
   },
   // Aufwärmen
   scappull: {
-    view: 'front', props: bar(17),
+    view: 'front', props: '', over: bar(17),
     keys: [
       { p: [50, 63], sh: -4, hd: 0, a1: { to: [36, 17], bend: -1 }, a2: { to: [64, 17], bend: 1 }, l1: [93, 95], l2: [87, 85] },
       { p: [50, 58], sh: 1, a1: { to: [36, 17], bend: -1 }, a2: { to: [64, 17], bend: 1 }, l1: [93, 95], l2: [87, 85] },
@@ -267,5 +268,7 @@ export function figureSvg(key, { still = false, label = '' } = {}) {
   const path = (cls, k) => (S[k] ? `<path class="${cls}" d="${S[k]}">${anim('d', (s) => s[k])}</path>` : '');
   const head = `<circle class="fx-head" cx="${S.hx}" cy="${S.hy}" r="${L.R}">${anim('cx', (s) => s.hx)}${anim('cy', (s) => s.hy)}</circle>`;
   const weights = S.weights.map((w, i) => `<rect class="fx-weight" x="${f1(w[0] - 4.5)}" y="${f1(w[1] - 2)}" width="9" height="6" rx="2">${anim('x', (s) => f1(s.weights[i][0] - 4.5))}${anim('y', (s) => f1(s.weights[i][1] - 2))}</rect>`).join('');
-  return `<svg class="fx" viewBox="0 0 100 100" ${role}>${f.props}${ghost}${path('fx-limb back', 'back')}${path('fx-band', 'band')}${path('fx-torso', 'torso')}${path('fx-limb', 'front')}${head}${weights}</svg>`;
+  // Stange vor dem Körper (Hang von vorn), die Hände liegen sichtbar darüber
+  const hands = f.over ? S.hands.map((w, i) => `<circle class="fx-hand" cx="${f1(w[0])}" cy="${f1(w[1])}" r="3.6">${anim('cx', (s) => f1(s.hands[i][0]))}${anim('cy', (s) => f1(s.hands[i][1]))}</circle>`).join('') : '';
+  return `<svg class="fx" viewBox="0 0 100 100" ${role}>${f.props}${ghost}${path('fx-limb back', 'back')}${path('fx-band', 'band')}${path('fx-torso', 'torso')}${path('fx-limb', 'front')}${head}${f.over || ''}${hands}${weights}</svg>`;
 }

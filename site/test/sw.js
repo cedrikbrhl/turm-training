@@ -1,6 +1,6 @@
 // Turm-Training: funktioniert ohne Netz. Immer zuerst frisch aus dem Netz,
 // sonst (oder nach 3 Sekunden) der gespeicherte Stand. GitHub-Abgleich bleibt unberührt.
-const CACHE = 'turm-training-test-v4';
+const CACHE = 'turm-training-test-v5';
 const CORE = ['./', 'index.html', 'app.css', 'app.js', 'logic.js', 'sync.js', 'plans.js', 'figures.js', 'run.js', 'icon-512.png', 'manifest.webmanifest', 'icon-180.png', 'favicon.png'];
 const WAIT_MS = 3000;
 

@@ -249,6 +249,7 @@ p { margin: 0; }
 .fx-propfill.dark { fill: var(--ink); }
 .fx-limb.back { stroke: var(--c-limb); }
 .fx-head { fill: var(--c); }
+.fx-hand { fill: var(--c); }
 .fx-prop { stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
 .fx-prop.thin { stroke-width: 2; opacity: .45; }
 .fx-propfill { fill: var(--chalk-2); }
