@@ -118,7 +118,7 @@ function exerciseCard(p, u, e, i, { editable }) {
     return `<button type="button" data-act="level" data-key="${key}" data-v="${v}" aria-pressed="${lvl === v}" ${editable ? '' : 'disabled'}>${label}</button>`;
   }).join('');
   return `<li class="ex${lvl === 1 ? ' up' : lvl === -1 ? ' down' : ''}">
-<div class="ex-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}${helpBtn(p, u, i)}</div>
+<div class="ex-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(p, u, i)}</div>
 <div class="ex-body">
 <h3><span class="n">${i + 1}</span>${esc(e.name)}</h3>
 <p class="target">${esc(target)}</p>
@@ -134,7 +134,7 @@ function helpSheet(p, u, i) {
   const el = document.createElement('div');
   el.className = `sheet-bg p-${p}`;
   el.innerHTML = `<div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
-<div class="help-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}</div>
+<div class="help-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
 <h2 id="sh-t">${esc(e.name)}</h2><p class="help-how">${esc(e.how)}</p>
 <dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl>
 <button class="go" data-sheet="ok">Alles klar</button></div>`;
@@ -224,7 +224,7 @@ function runView() {
     const moves = warmupMoves(p.warmup);
     return `<section class="run run-warm${enter}">${top}
 <p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
-<ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: true, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
+<ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: reduced, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
 ${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">1 Minute starten</button>`}
 <button class="go big" data-act="next">${I.check}Aufgewärmt</button>
 ${teaser('Danach')}
@@ -247,7 +247,7 @@ ${teaser('Als Nächstes')}
   const beforePause = steps[r.step + 1]?.kind === 'pause';
   return `<section class="run run-ex${lvl === 1 ? ' up' : ''}${enter}">${top}
 <p class="run-where"><b>Runde ${st.round} von ${ROUNDS}</b><span>Übung ${st.i + 1} von ${ex.length}</span></p>
-<div class="run-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
+<div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}</p>
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
