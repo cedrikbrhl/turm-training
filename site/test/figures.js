@@ -1,101 +1,248 @@
-// Turm-Training: kleine Figuren, die jede Übung als Bewegung zeigen (Start ↔ Ende).
-// Eigene Zeichnung, keine fremden Bilder. Koordinaten in einem 100×100-Feld, Boden bei y=92.
+// Turm-Training: freundliche Figuren, die jede Übung als Bewegung zeigen. Eigene Zeichnung, keine fremden Bilder.
+// Gebaut wie eine Gliederpuppe: feste Längen für Rumpf, Arme und Beine, Gelenke über Winkel oder Zielpunkt
+// (Hände an der Stange, Füße am Boden). So bleiben die Proportionen in jeder Phase der Bewegung gleich.
+// Feld 100×100, Boden bei y=92. Winkel in Grad: 0 rechts, 90 unten, 180 links, -90 oben.
 
-const G = 92; // Boden
-const ground = `<line class="fx-ground" x1="8" y1="${G + 2}" x2="92" y2="${G + 2}"/>`;
-const bar = (y = 12) => `<line class="fx-prop" x1="18" y1="${y}" x2="82" y2="${y}"/>`;
-const barSide = `<circle class="fx-propfill" cx="50" cy="12" r="3"/><line class="fx-prop thin" x1="50" y1="12" x2="50" y2="4"/>`;
-const dipBars = `<line class="fx-prop" x1="38" y1="51" x2="62" y2="51"/><line class="fx-prop thin" x1="60" y1="51" x2="60" y2="${G + 2}"/>`;
-const bench = (x1, x2, y) => `<rect class="fx-propfill" x="${x1}" y="${y}" width="${x2 - x1}" height="5" rx="2"/><line class="fx-prop thin" x1="${x1 + 3}" y1="${y + 5}" x2="${x1 + 3}" y2="${G + 2}"/><line class="fx-prop thin" x1="${x2 - 3}" y1="${y + 5}" x2="${x2 - 3}" y2="${G + 2}"/>`;
-const tower = `<line class="fx-prop" x1="66" y1="14" x2="66" y2="${G + 2}"/><rect class="fx-propfill" x="44" y="44" width="22" height="5" rx="2"/><rect class="fx-propfill" x="63" y="26" width="5" height="34" rx="2"/>`;
+const G = 92;
+const L = { T: 21, N: 10, UA: 12.5, FA: 11.5, TH: 16.5, SH: 16, R: 6.4 };
 
-// Glieder: vorne kräftig, hinten heller. Namen: h Kopf, n Hals, s Schulter, e Ellbogen, w Hand, p Hüfte, k Knie, f Fuß; 1/2 = Seiten.
-const FRONT = { back: [], front: [['w1', 'e1', 's1', 's2', 'e2', 'w2'], ['n', 'p'], ['f1', 'k1', 'p', 'k2', 'f2']] };
-const SIDE = { back: [['s', 'e2', 'w2'], ['p', 'k2', 'f2']], front: [['n', 'p'], ['p', 'k', 'f'], ['s', 'e', 'w']] };
+/* ---------- Geräte ---------- */
+const ground = `<line class="fx-ground" x1="6" y1="${G + 2}" x2="94" y2="${G + 2}"/>`;
+const bar = (y) => `<line class="fx-prop" x1="16" y1="${y}" x2="84" y2="${y}"/>`;
+const barSide = (x, y) => `<line class="fx-prop thin" x1="${x}" y1="${y}" x2="${x}" y2="2"/><circle class="fx-propfill dark" cx="${x}" cy="${y}" r="2.6"/>`;
+const dipBar = (x, y) => `<line class="fx-prop thin" x1="${x + 2}" y1="${y}" x2="${x + 2}" y2="${G + 2}"/><line class="fx-prop" x1="${x - 9}" y1="${y}" x2="${x + 9}" y2="${y}"/>`;
+const bench = (x1, x2, y) => `<rect class="fx-propfill" x="${x1}" y="${y}" width="${x2 - x1}" height="5" rx="2.5"/><line class="fx-prop thin" x1="${x1 + 3}" y1="${y + 5}" x2="${x1 + 3}" y2="${G + 2}"/><line class="fx-prop thin" x1="${x2 - 3}" y1="${y + 5}" x2="${x2 - 3}" y2="${G + 2}"/>`;
+const tower = `<line class="fx-prop" x1="70" y1="12" x2="70" y2="${G + 2}"/><rect class="fx-propfill" x="64" y="24" width="6" height="34" rx="3"/><rect class="fx-propfill" x="42" y="43.5" width="26" height="5" rx="2.5"/>`;
 
-const pullFront = (narrow) => {
-  const hx = narrow ? 8 : 13; // halbe Griffbreite
+/* ---------- Rechnen ---------- */
+const rad = (d) => (d * Math.PI) / 180;
+const dir = (a, l) => [Math.cos(rad(a)) * l, Math.sin(rad(a)) * l];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const lerp = (a, b, t) => {
+  if (typeof a === 'number') return a + (b - a) * t;
+  if (Array.isArray(a)) return a.map((v, i) => lerp(v, b[i], t));
+  if (a && typeof a === 'object') { const o = {}; for (const k of Object.keys(a)) o[k] = k === 'bend' ? a[k] : lerp(a[k], b[k] ?? a[k], t); return o; }
+  return a;
+};
+// Zwei Glieder: entweder [Winkel oben, Winkel unten] oder { to: Zielpunkt, bend: ±1 } (Gelenk biegt zur einen oder anderen Seite).
+function limb(root, spec, l1, l2) {
+  if (Array.isArray(spec)) { const m = add(root, dir(spec[0], l1)); return [m, add(m, dir(spec[1], l2))]; }
+  if (spec.via) return [spec.via, spec.to]; // verkürzt gesehen (Ellbogen zeigt nach vorn)
+  const dx = spec.to[0] - root[0], dy = spec.to[1] - root[1];
+  const base = Math.atan2(dy, dx);
+  const d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(Math.hypot(dx, dy), (l1 + l2) * 0.999));
+  const alpha = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+  const a = base + (spec.bend || 1) * alpha;
+  return [[root[0] + Math.cos(a) * l1, root[1] + Math.sin(a) * l1], [root[0] + Math.cos(base) * d, root[1] + Math.sin(base) * d]];
+}
+
+function joints(f, P) {
+  const t = P.t ?? -90;
+  const p = P.p, s = add(p, dir(t, L.T)), h = add(s, dir(t + (P.hd || 0), L.N));
+  const J = { p, s, h };
+  if (f.view === 'front') {
+    const sh = P.sh || 0;
+    J.s1 = [s[0] - 6.5, s[1] + 2.5 + sh]; J.s2 = [s[0] + 6.5, s[1] + 2.5 + sh];
+    J.p1 = [p[0] - 3.6, p[1]]; J.p2 = [p[0] + 3.6, p[1]];
+    [J.e1, J.w1] = limb(J.s1, P.a1, L.UA, L.FA); [J.e2, J.w2] = limb(J.s2, P.a2, L.UA, L.FA);
+    [J.k1, J.f1] = limb(J.p1, P.l1, L.TH, L.SH); [J.k2, J.f2] = limb(J.p2, P.l2, L.TH, L.SH);
+  } else {
+    [J.e, J.w] = limb(s, P.a, L.UA, L.FA); [J.e2, J.w2] = limb(s, P.a2 || P.a, L.UA, L.FA);
+    [J.k, J.f] = limb(p, P.l, L.TH, L.SH); [J.k2, J.f2] = limb(p, P.l2 || P.l, L.TH, L.SH);
+  }
+  return J;
+}
+
+const f1 = (n) => n.toFixed(1);
+const line = (J, names) => 'M' + names.map((n) => `${f1(J[n][0])} ${f1(J[n][1])}`).join(' L');
+const PARTS = {
+  front: { back: [], torso: ['p', 's'], front: [['p1', 'k1', 'f1'], ['p2', 'k2', 'f2'], ['s1', 'e1', 'w1'], ['s2', 'e2', 'w2']] },
+  side: { back: [['s', 'e2', 'w2'], ['p', 'k2', 'f2']], torso: ['p', 's'], front: [['p', 'k', 'f'], ['s', 'e', 'w']] },
+};
+const shapes = (f, J) => {
+  const parts = PARTS[f.view];
+  const out = {
+    back: parts.back.map((l) => line(J, l)).join(' '),
+    torso: line(J, parts.torso),
+    front: parts.front.map((l) => line(J, l)).join(' '),
+    hx: f1(J.h[0]), hy: f1(J.h[1]),
+  };
+  if (f.band) out.band = line(J, f.band);
+  out.weights = (f.weights || []).map((n) => J[n]);
+  return out;
+};
+
+/* ---------- Posen ---------- */
+// Brett: Füße am Punkt foot, Körper im Winkel ang zum Boden (gerader Körper von den Füßen bis zum Kopf).
+const plank = (foot, ang, extra = {}) => ({ p: add(foot, dir(ang, L.TH + L.SH)), t: ang, l: [ang + 180, ang + 180], ...extra });
+const stand = (x, extra = {}) => ({ p: [x, G - L.TH - L.SH], t: -90, l: [90, 90], l2: [90, 90], ...extra });
+
+const hang = (narrow) => {
+  const hx = narrow ? 8 : 17, by = 17;
   return {
-    rig: FRONT, props: bar(), weights: [],
-    a: { h: [50, 39], n: [50, 46], s1: [43, 47], s2: [57, 47], e1: [50 - hx - 1, 30], e2: [50 + hx + 1, 30], w1: [50 - hx, 13], w2: [50 + hx, 13], p: [50, 68], k1: [47, 80], k2: [53, 80], f1: [46, 91], f2: [54, 91] },
-    b: { h: [50, 6], n: [50, 15], s1: [42, 21], s2: [58, 21], e1: narrow ? [37, 30] : [27, 26], e2: narrow ? [63, 30] : [73, 26], p: [50, 44], k1: [47, 57], k2: [53, 57], f1: [46, 68], f2: [54, 68] },
+    view: 'front', props: bar(by),
+    keys: [
+      { p: [50, 60], sh: -2, a1: { to: [50 - hx, by], bend: -1 }, a2: { to: [50 + hx, by], bend: 1 }, l1: [93, 96], l2: [87, 84] },
+      { p: [50, 41], sh: 0, a1: { to: [50 - hx, by], bend: -1 }, a2: { to: [50 + hx, by], bend: 1 }, l1: [96, 99], l2: [84, 81] },
+    ],
   };
 };
 
 const dips = (band) => ({
-  rig: SIDE, props: dipBars, weights: [], band: band ? ['w', 'k'] : null,
-  a: { h: [56, 18], n: [54, 25], s: [53, 27], e: [51, 39], w: [50, 50], e2: [53, 39], w2: [52, 50], p: [47, 50], k: [45, 64], f: [36, 68], k2: [47, 64], f2: [38, 69] },
-  b: { h: [61, 33], n: [58, 39], s: [56, 41], e: [44, 40], e2: [46, 41], p: [50, 63], k: [47, 77], f: [38, 81], k2: [49, 77], f2: [40, 82] },
+  view: 'side', props: dipBar(52, 52), band: band ? ['w', 'k'] : null,
+  keys: [
+    { p: [49, 49], t: -92, hd: 6, a: { to: [52, 52], bend: -1 }, l: [100, 150], l2: [104, 156] },
+    { p: [45, 60], t: -68, hd: -8, a: { to: [52, 52], bend: -1 }, l: [110, 160], l2: [114, 166] },
+  ],
 });
 
 export const FIGURES = {
-  pullup: pullFront(false),
-  chinup: pullFront(true),
+  pullup: hang(false),
+  chinup: {
+    view: 'front', props: bar(17),
+    keys: [
+      { p: [50, 60], sh: -2, a1: { to: [42, 17], via: [42.7, 28.5] }, a2: { to: [58, 17], via: [57.3, 28.5] }, l1: [93, 96], l2: [87, 84] },
+      { p: [50, 41], sh: 0, a1: { to: [42, 17], via: [39.5, 29.5] }, a2: { to: [58, 17], via: [60.5, 29.5] }, l1: [97, 102], l2: [83, 78] },
+    ],
+  },
   dips: dips(false),
   dipsband: dips(true),
   splitsquat: {
-    rig: { back: [['p', 'k2', 'f2']], front: [['n', 'p'], ['p', 'k', 'f'], ['s', 'e', 'w']] }, props: bench(64, 84, 72) + ground, weights: ['w'],
-    a: { h: [47, 32], n: [47, 39], s: [47, 41], e: [52, 50], w: [51, 44], p: [47, 62], k: [41, 77], f: [38, G], k2: [57, 76], f2: [69, 72] },
-    b: { h: [51, 47], n: [51, 54], s: [51, 56], e: [56, 65], w: [55, 59], p: [52, 77], k: [37, 77], k2: [58, 90] },
+    view: 'side', props: bench(66, 88, 71) + ground, weights: ['w'],
+    keys: [
+      { p: [49, 59], t: -90, a: { to: [43, 43], bend: -1 }, l: { to: [37, G], bend: -1 }, l2: { to: [74, 70], bend: 1 } },
+      { p: [53, 72], t: -86, a: { to: [46, 56], bend: -1 }, l: { to: [37, G], bend: -1 }, l2: { to: [74, 70], bend: 1 } },
+    ],
   },
   legraise: {
-    rig: SIDE, props: barSide, weights: [],
-    a: { h: [55, 31], n: [52, 36], s: [50, 37], e: [50, 25], w: [50, 13], e2: [51, 25], w2: [51, 13], p: [50, 61], k: [50, 76], f: [50, 91], k2: [51, 76], f2: [51, 91] },
-    b: { p: [50, 60], k: [64, 49], f: [65, 66], k2: [65, 50], f2: [66, 67] },
+    view: 'side', props: barSide(50, 15),
+    keys: [
+      { p: [49, 61], t: -91, a: { to: [50, 15], bend: 1 }, l: [91, 92], l2: [88, 90] },
+      { p: [47, 59], t: -98, hd: 6, a: { to: [50, 15], bend: 1 }, l: [-28, 70], l2: [-32, 66] },
+    ],
   },
   pike: {
-    rig: SIDE, props: ground, weights: [],
-    a: { h: [36, 64], n: [39, 68], s: [40, 69], e: [37, 80], w: [34, G], e2: [38, 80], w2: [35, G], p: [57, 51], k: [66, 71], f: [75, G], k2: [67, 71], f2: [76, G] },
-    b: { h: [31, 84], n: [36, 79], s: [38, 79], e: [45, 86], e2: [46, 86], p: [57, 55], k: [66, 73], k2: [67, 73] },
+    view: 'side', props: ground,
+    keys: [
+      { p: [59, 58], t: 133, hd: 14, a: { to: [33, G], bend: -1 }, l: { to: [78, G], bend: 1 } },
+      { p: [58, 62], t: 120, hd: 24, a: { to: [33, G], bend: 1 }, l: { to: [78, G], bend: 1 } },
+    ],
   },
   rdl: {
-    rig: SIDE, props: ground, weights: ['w'],
-    a: { h: [48, 30], n: [48, 37], s: [48, 39], e: [47, 50], w: [46, 61], e2: [49, 50], w2: [50, 60], p: [48, 61], k: [48, 76], f: [48, G], k2: [50, 76], f2: [51, G] },
-    b: { h: [21, 52], n: [27, 55], s: [29, 56], e: [29, 67], w: [29, 78], e2: [31, 67], w2: [31, 77], p: [50, 60], k: [47, 76], k2: [66, 58], f2: [82, 55] },
+    view: 'side', props: ground, weights: ['w'],
+    keys: [
+      stand(50, { a: [92, 90], a2: [88, 88], l2: [92, 92] }),
+      { p: [52, 61], t: 186, hd: -6, a: [90, 90], a2: [96, 96], l: { to: [50, G], bend: -1 }, l2: [-6, -4] },
+    ],
   },
   hollow: {
-    rig: { back: [['p', 'k2', 'f2'], ['s', 'e2', 'w2']], front: [['n', 'p'], ['p', 'k', 'f'], ['s', 'e', 'w']] }, props: ground, weights: [], tempo: 'hold',
-    a: { h: [22, 76], n: [28, 80], s: [30, 81], e: [41, 76], w: [52, 72], e2: [42, 77], w2: [53, 73], p: [50, 89], k: [64, 84], f: [79, 78], k2: [65, 85], f2: [80, 79] },
-    b: { h: [21, 73], n: [27, 78], s: [29, 79], e: [40, 73], w: [51, 68], e2: [41, 74], w2: [52, 69], k: [64, 82], f: [79, 74], k2: [65, 83], f2: [80, 75] },
+    view: 'side', props: ground, tempo: 'hold',
+    keys: [
+      { p: [52, 88], t: 196, hd: -10, a: [-8, -6], a2: [-4, -2], l: [-12, -12], l2: [-10, -10] },
+      { p: [52, 88], t: 200, hd: -12, a: [-12, -10], a2: [-8, -6], l: [-16, -16], l2: [-14, -14] },
+    ],
   },
   inclinepush: {
-    rig: SIDE, props: bench(18, 36, 70) + ground, weights: [],
-    a: { h: [27, 48], n: [32, 52], s: [33, 54], e: [31, 62], w: [29, 70], e2: [33, 62], w2: [31, 70], p: [59, 73], k: [71, 82], f: [84, G], k2: [72, 83], f2: [85, G] },
-    b: { h: [27, 61], n: [33, 64], s: [35, 66], e: [44, 61], e2: [45, 62], p: [60, 79], k: [72, 85] },
+    view: 'side', props: bench(18, 40, 78) + ground,
+    keys: [
+      plank([82, G], -139, { hd: 0, a: { to: [33, 77], bend: -1 } }),
+      plank([82, G], -153, { hd: 0, a: { to: [33, 77], bend: 1 } }),
+    ],
   },
   kneeraise: {
-    rig: SIDE, props: tower, weights: [],
-    a: { h: [59, 18], n: [60, 24], s: [60, 26], e: [60, 42], w: [47, 42], e2: [61, 42], w2: [48, 42], p: [60, 60], k: [60, 75], f: [59, 90], k2: [61, 75], f2: [60, 90] },
-    b: { p: [60, 58], k: [46, 54], f: [45, 70], k2: [47, 55], f2: [46, 71] },
+    view: 'side', props: tower,
+    keys: [
+      { p: [61, 51], t: -90, a: { to: [48, 42.5], bend: 1 }, l: [92, 90], l2: [88, 88] },
+      { p: [60, 50], t: -96, hd: 6, a: { to: [48, 42.5], bend: 1 }, l: [-160, 92], l2: [-156, 96] },
+    ],
   },
   row: {
-    rig: { back: [['s', 'e2', 'w2'], ['p', 'k2', 'f2']], front: [['n', 'p'], ['p', 'k', 'f'], ['s', 'e', 'w']] }, props: bench(14, 40, 66) + ground, weights: ['w'],
-    a: { h: [26, 46], n: [31, 49], s: [33, 50], e: [36, 62], w: [37, 74], e2: [32, 58], w2: [30, 66], p: [61, 54], k: [64, 72], f: [66, G], k2: [58, 73], f2: [56, G] },
-    b: { e: [45, 41], w: [46, 55] },
+    view: 'side', props: bench(12, 40, 68) + ground, weights: ['w'],
+    keys: [
+      { p: [62, 58], t: 192, hd: -14, a: { to: [46, 79], bend: -1 }, a2: { to: [30, 67], bend: 1 }, l: { to: [56, G], bend: -1 }, l2: { to: [73, G], bend: -1 } },
+      { p: [62, 58], t: 192, hd: -14, a: { to: [50, 58], bend: 1 }, a2: { to: [30, 67], bend: 1 }, l: { to: [56, G], bend: -1 }, l2: { to: [73, G], bend: -1 } },
+    ],
   },
   shouldertap: {
-    rig: { back: [['p', 'k2', 'f2'], ['s', 'e2', 'w2']], front: [['n', 'p'], ['p', 'k', 'f'], ['s', 'e', 'w']] }, props: ground, weights: [],
-    a: { h: [28, 66], n: [33, 70], s: [34, 72], e: [34, 82], w: [34, G], e2: [36, 82], w2: [36, G], p: [58, 80], k: [70, 86], f: [83, G], k2: [71, 86], f2: [84, G] },
-    b: { e: [42, 80], w: [37, 71] },
+    view: 'side', props: ground,
+    keys: [
+      plank([86, G], -158, { a: { to: [37, G], bend: 1 }, a2: { to: [39, G], bend: 1 } }),
+      plank([86, G], -158, { a: { to: [37, 69], bend: -1 }, a2: { to: [39, G], bend: 1 } }),
+    ],
+  },
+  // Aufwärmen
+  scappull: {
+    view: 'front', props: bar(17),
+    keys: [
+      { p: [50, 63], sh: -4, hd: 0, a1: { to: [36, 17], bend: -1 }, a2: { to: [64, 17], bend: 1 }, l1: [93, 95], l2: [87, 85] },
+      { p: [50, 58], sh: 1, a1: { to: [36, 17], bend: -1 }, a2: { to: [64, 17], bend: 1 }, l1: [93, 95], l2: [87, 85] },
+    ],
+  },
+  scappush: {
+    view: 'side', props: ground,
+    keys: [
+      plank([86, G], -153, { a: { to: [36, G], bend: 1 } }),
+      plank([86, G], -158, { a: { to: [36, G], bend: 1 } }),
+    ],
+  },
+  lunge: {
+    view: 'side', props: ground,
+    keys: [
+      stand(54, { a: [96, 90], a2: [84, 88], l: { to: [52, G], bend: -1 }, l2: { to: [57, G], bend: -1 } }),
+      { p: [54, 70], t: -90, a: [100, 92], a2: [80, 86], l: { to: [36, G], bend: -1 }, l2: { to: [73, G], bend: 1 } },
+    ],
+  },
+  armcircle: {
+    view: 'front', props: ground, cycle: true,
+    keys: [0, 90, 180, 270].map((deg) => {
+      const [dx, dy] = dir(deg, 5);
+      return { p: [50, G - 32.5], a1: { to: [21 + dx, 40 + dy], bend: 1 }, a2: { to: [79 - dx, 40 + dy], bend: -1 }, l1: { to: [44, G], bend: 1 }, l2: { to: [56, G], bend: -1 } };
+    }),
+  },
+  pullapart: {
+    view: 'front', props: ground, band: ['w1', 'w2'],
+    keys: [
+      { p: [50, G - 32.5], a1: { to: [45, 44], bend: -1 }, a2: { to: [55, 44], bend: 1 }, l1: { to: [44, G], bend: 1 }, l2: { to: [56, G], bend: -1 } },
+      { p: [50, G - 32.5], a1: { to: [20, 41], bend: -1 }, a2: { to: [80, 41], bend: 1 }, l1: { to: [44, G], bend: 1 }, l2: { to: [56, G], bend: -1 } },
+    ],
   },
 };
 
-const pt = (pose, base, name) => pose[name] || base[name];
-const path = (lines, pose, base) => lines.map((l) => 'M' + l.map((n) => pt(pose, base, n).join(' ')).join(' L')).join(' ');
+/* ---------- Zeichnen ---------- */
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-/** SVG für eine Übung. still = keine Bewegung (Start blass, Ende kräftig). */
+// Zwischenbilder: Gelenkwinkel werden überblendet, nicht die Linien. So bewegen sich Arme im Bogen.
+function frames(f) {
+  const n = 6, k = f.keys, out = [], times = [];
+  if (f.cycle) {
+    for (let i = 0; i < k.length; i++) for (let j = 0; j < n; j++) { out.push(lerp(k[i], k[(i + 1) % k.length], j / n)); times.push((i * n + j) / (k.length * n)); }
+    out.push(k[0]); times.push(1);
+    return { poses: out, times, dur: '2.4s' };
+  }
+  const up = f.tempo === 'hold' ? 0.5 : 0.38; // schnell hin, langsam zurück
+  for (let j = 0; j <= n; j++) { out.push(lerp(k[0], k[1], ease(j / n))); times.push(up * (j / n)); }
+  for (let j = 1; j <= n; j++) { out.push(lerp(k[1], k[0], ease(j / n))); times.push(up + (1 - up) * (j / n)); }
+  return { poses: out, times, dur: f.tempo === 'hold' ? '3.4s' : '2.8s' };
+}
+
+/** SVG für eine Übung oder Aufwärmübung. still = keine Bewegung (Start blass, Ende kräftig). */
 export function figureSvg(key, { still = false, label = '' } = {}) {
   const f = FIGURES[key];
   if (!f) return '';
-  const A = f.a, B = { ...f.a, ...f.b };
-  const dur = f.tempo === 'hold' ? '3.2s' : '2.6s';
-  const kt = f.tempo === 'hold' ? '0;0.5;1' : '0;0.35;1'; // schnell hoch, langsam zurück
-  const spline = '0.45 0 0.55 1;0.45 0 0.55 1';
-  const anim = (attr, a, b) => (still ? '' : `<animate attributeName="${attr}" values="${a};${b};${a}" keyTimes="${kt}" dur="${dur}" repeatCount="indefinite" calcMode="spline" keySplines="${spline}"/>`);
-  const layer = (lines, cls) => (lines.length ? `<path class="${cls}" d="${still ? path(lines, B, A) : path(lines, A, A)}">${anim('d', path(lines, A, A), path(lines, B, A))}</path>` : '');
-  const ghost = still ? `<g class="fx-ghost"><path d="${path([...f.rig.back, ...f.rig.front], A, A)}"/><circle cx="${A.h[0]}" cy="${A.h[1]}" r="6"/></g>` : '';
-  const band = f.band ? layer([f.band], 'fx-band') : '';
-  const head = `<circle class="fx-head" cx="${(still ? B : A).h[0]}" cy="${(still ? B : A).h[1]}" r="6">${anim('cx', A.h[0], B.h[0])}${anim('cy', A.h[1], B.h[1])}</circle>`;
-  const weights = f.weights.map((n) => { const a = A[n], b = B[n]; const s = still ? b : a; return `<rect class="fx-weight" x="${s[0] - 5}" y="${s[1] - 3}" width="10" height="6" rx="2">${anim('x', a[0] - 5, b[0] - 5)}${anim('y', a[1] - 3, b[1] - 3)}</rect>`; }).join('');
-  return `<svg class="fx" viewBox="0 0 100 100" role="img" aria-label="${label}">${f.props}${ghost}${layer(f.rig.back, 'fx-limb back')}${band}${layer(f.rig.front, 'fx-limb')}${head}${weights}</svg>`;
+  const role = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"';
+  let S, anim = () => '';
+  if (still) {
+    S = shapes(f, joints(f, f.keys[1]));
+  } else {
+    const fr = frames(f);
+    const all = fr.poses.map((P) => shapes(f, joints(f, P)));
+    S = all[0];
+    const kt = fr.times.map((t) => t.toFixed(3)).join(';');
+    anim = (attr, pick) => `<animate attributeName="${attr}" values="${all.map(pick).join(';')}" keyTimes="${kt}" dur="${fr.dur}" repeatCount="indefinite"/>`;
+  }
+  const ghost = still ? (() => { const g = shapes(f, joints(f, f.keys[0])); return `<g class="fx-ghost"><path d="${g.back} ${g.front}"/><path class="t" d="${g.torso}"/><circle cx="${g.hx}" cy="${g.hy}" r="${L.R}"/></g>`; })() : '';
+  const path = (cls, k) => (S[k] ? `<path class="${cls}" d="${S[k]}">${anim('d', (s) => s[k])}</path>` : '');
+  const head = `<circle class="fx-head" cx="${S.hx}" cy="${S.hy}" r="${L.R}">${anim('cx', (s) => s.hx)}${anim('cy', (s) => s.hy)}</circle>`;
+  const weights = S.weights.map((w, i) => `<rect class="fx-weight" x="${f1(w[0] - 4.5)}" y="${f1(w[1] - 2)}" width="9" height="6" rx="2">${anim('x', (s) => f1(s.weights[i][0] - 4.5))}${anim('y', (s) => f1(s.weights[i][1] - 2))}</rect>`).join('');
+  return `<svg class="fx" viewBox="0 0 100 100" ${role}>${f.props}${ghost}${path('fx-limb back', 'back')}${path('fx-band', 'band')}${path('fx-torso', 'torso')}${path('fx-limb', 'front')}${head}${weights}</svg>`;
 }

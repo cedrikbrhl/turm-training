@@ -9,6 +9,13 @@ export function warmupMoves(text) {
   });
 }
 
+// Bild zur Aufwärmübung, nach Stichwort im Namen. Ohne Treffer kein Bild.
+const WARM_FIGS = [[/scapula-pull|schulterbl.*hang/i, 'scappull'], [/scapula-push/i, 'scappush'], [/ausfallschritt/i, 'lunge'], [/armkreisen/i, 'armcircle'], [/band/i, 'pullapart']];
+export function warmFig(name) {
+  const hit = WARM_FIGS.find(([re]) => re.test(name));
+  return hit ? hit[1] : null;
+}
+
 export function buildSteps(plan, unit, rounds = ROUNDS) {
   const count = plan.units[unit].exercises.length;
   const steps = [{ kind: 'warm' }];

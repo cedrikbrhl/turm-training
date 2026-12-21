@@ -3,7 +3,7 @@ import { PLANS, PEOPLE } from './plans.js';
 import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js';
 import { createSync, readLinkToken } from './sync.js';
 import { figureSvg } from './figures.js';
-import { buildSteps, warmupMoves, roundsDone, nextWork, ROUNDS } from './run.js';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
@@ -23,6 +23,7 @@ const state = {
   unit: null,
   run: null, // laufende Einheit: { person, unit, date, step, end, total }
   open: new Set(), // aufgeklappte Übungen
+  enter: false, // nächster Schritt gleitet herein
   fresh: null, // id des eben gesetzten Strichs (zeichnet sich ein)
   rev: 0,
   sync: { busy: false, error: null },
@@ -112,22 +113,55 @@ function exerciseCard(p, u, e, i, { editable }) {
   const key = `${u}${i + 1}`;
   const lvl = levelOf(state.levels, p, key);
   const target = lvl === -1 ? e.easier : lvl === 1 ? e.harder : e.reps;
-  const id = `${p}-${key}`;
-  const open = state.open.has(id);
   const seg = ['Leichter', 'Normal', 'Schwerer'].map((label, k) => {
     const v = k - 1;
     return `<button type="button" data-act="level" data-key="${key}" data-v="${v}" aria-pressed="${lvl === v}" ${editable ? '' : 'disabled'}>${label}</button>`;
   }).join('');
   return `<li class="ex${lvl === 1 ? ' up' : lvl === -1 ? ' down' : ''}">
-<div class="ex-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
+<div class="ex-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(p, u, i)}</div>
 <div class="ex-body">
 <h3><span class="n">${i + 1}</span>${esc(e.name)}</h3>
 <p class="target">${esc(target)}</p>
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
 </div>
-<button class="how-btn" data-act="how" data-id="${id}" aria-expanded="${open}">Wie geht das?${I.chev}</button>
-${open ? `<div class="how"><p>${esc(e.how)}</p><dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl></div>` : ''}
 </li>`;
+}
+
+const helpBtn = (p, u, i) => `<button class="help" data-act="help" data-p="${p}" data-u="${u}" data-i="${i}" aria-label="Hilfe: ${esc(PLANS[p].units[u].exercises[i].name)}">?</button>`;
+
+function helpSheet(p, u, i) {
+  const e = PLANS[p].units[u].exercises[i];
+  const el = document.createElement('div');
+  el.className = `sheet-bg p-${p}`;
+  el.innerHTML = `<div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+<div class="help-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
+<h2 id="sh-t">${esc(e.name)}</h2><p class="help-how">${esc(e.how)}</p>
+<dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl>
+<button class="go" data-sheet="ok">Alles klar</button></div>`;
+  el.addEventListener('click', (ev) => { if (ev.target === el || ev.target.closest('[data-sheet]')) el.remove(); });
+  document.body.append(el);
+  el.querySelector('[data-sheet]').focus();
+}
+
+// Mitmach-Karte: Ring ums Bild zeigt die Woche, darunter ein Satz, wie es gerade steht.
+function buddyCard(o) {
+  const op = PLANS[o], goal = op.perWeek, n = weekCount(state.ticks, o);
+  const today = localDate(new Date());
+  const mine = liveTicks(state.ticks, o).map((t) => t.date).sort();
+  const last = mine[mine.length - 1];
+  const days = last ? Math.round((new Date(`${today}T12:00`) - new Date(`${last}T12:00`)) / 864e5) : null;
+  const when = days === null ? '' : days === 1 ? 'gestern' : days < 14 ? `vor ${days} Tagen` : `am ${dayShort(last)}`;
+  const status = days === 0 ? 'Hat heute trainiert'
+    : n >= goal ? 'Wochenziel geschafft'
+    : `Noch ${goal - n} ${goal - n === 1 ? 'Einheit' : 'Einheiten'} diese Woche${when ? `, zuletzt ${when}` : ''}`;
+  const frac = Math.min(1, n / goal);
+  const team = monthCount(state.ticks, o) + monthCount(state.ticks, other(o));
+  return `<button class="buddy p-${o}${n >= goal ? ' full' : ''}" data-act="look" data-p="${o}" aria-label="${op.name}: ${n} von ${goal} diese Woche. ${status}. ${monthCount(state.ticks, o)} im ${monthLong()}. Ihr zwei: ${team}">
+<span class="buddy-ava"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="trk" cx="28" cy="28" r="25"/>${frac ? `<circle class="arc" cx="28" cy="28" r="25" pathLength="1" style="stroke-dashoffset:${(1 - frac).toFixed(3)}"/>` : ''}</svg><span class="avatar">${op.name[0]}</span></span>
+<span class="buddy-text"><b>${op.name}</b><span>${status}</span></span>
+<span class="buddy-week"><b>${monthCount(state.ticks, o)}</b>im ${monthLong()}</span>
+<span class="buddy-team">Ihr zwei im ${monthLong()}: <b>${team} ${team === 1 ? 'Strich' : 'Striche'}</b></span>
+</button>`;
 }
 
 function todayView() {
@@ -139,7 +173,7 @@ function todayView() {
   const sub = unit.title.split(' · ')[1];
   const month = monthTicks(me);
   const today = liveTicks(state.ticks, me).filter((x) => x.date === localDate(new Date()));
-  const o = other(me), op = PLANS[o];
+  const o = other(me);
   return `<section class="hero">
 <div class="hero-letter" aria-hidden="true">${u}</div>
 <div class="hero-top"><span class="tag">${u === next ? 'Heute dran' : 'Selbst gewählt'}</span>
@@ -153,17 +187,12 @@ ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) =
 <button class="go big start" data-act="start">${I.play}Training starten</button>
 <p class="start-meta">Aufwärmen, dann ${ROUNDS} Runden mit je ${unit.exercises.length} Übungen</p>
 <ol class="preview">${unit.exercises.map((e) => `<li><span class="pv-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}</span><span>${esc(e.name)}</span></li>`).join('')}</ol>
-<div class="finish">
-<button class="quiet" data-act="done" data-mini="0">Einheit ${u} direkt abhaken</button>
-<button class="quiet" data-act="done" data-mini="1">Nur die kurze Version geschafft</button>
-<p class="small">${esc(p.short)}</p>
-</div>
-<button class="buddy p-${o}" data-act="look" data-p="${o}">
-<span class="avatar">${op.name[0]}</span>
-<span class="buddy-text"><b>${op.name}</b><span>diese Woche</span></span>
-${weekDots(o)}
-<span class="buddy-month"><b>${monthCount(state.ticks, o)}</b> im ${monthLong()}</span>
-</button>`;
+<section class="finish card">
+<h2>Ohne App trainiert?</h2>
+<div class="row two"><button class="quiet" data-act="done" data-mini="0">Einheit ${u} abhaken</button><button class="quiet" data-act="done" data-mini="1">Kurze Version</button></div>
+<p class="small">Kurze Version: ${esc(p.short)}</p>
+</section>
+${buddyCard(o)}`;
 }
 
 /* ---------- Training Schritt für Schritt ---------- */
@@ -187,20 +216,22 @@ function runView() {
     const e = ex[nw.i];
     return `<div class="run-next"><span class="nx-label">${label}</span><span class="nx-fig">${figureSvg(e.fig, { still: true, label: '' })}</span><b>${esc(e.name)}</b>${nw.round !== st.round && st.kind !== 'warm' ? `<small>Runde ${nw.round}</small>` : ''}</div>`;
   };
+  const enter = state.enter && !reduced ? ' enter' : '';
+  state.enter = false;
   const top = `<div class="run-top"><div class="segs" aria-hidden="true">${segs}</div><button class="run-x" data-act="runmenu" aria-label="Training beenden">${I.x}</button></div>`;
 
   if (st.kind === 'warm') {
     const moves = warmupMoves(p.warmup);
-    return `<section class="run run-warm">${top}
+    return `<section class="run run-warm${enter}">${top}
 <p class="run-where"><b>Aufwärmen</b><span>Einheit ${r.unit}</span></p>
-<ul class="moves">${moves.map((m) => `<li><b>${m.n}</b><span>${esc(m.name)}</span></li>`).join('')}</ul>
+<ul class="moves">${moves.map((m) => { const f = warmFig(m.name); return `<li>${f ? `<span class="mv-fig">${figureSvg(f, { still: reduced, label: `Figur: ${m.name}` })}</span>` : ''}<b>${m.n}</b><span>${esc(m.name)}</span></li>`; }).join('')}</ul>
 ${r.end ? ring(r, 'Sekunden') : `<button class="quiet ring-start" data-act="warmgo">1 Minute starten</button>`}
 <button class="go big" data-act="next">${I.check}Aufgewärmt</button>
 ${teaser('Danach')}
 </section>`;
   }
   if (st.kind === 'pause') {
-    return `<section class="run run-pause">${top}
+    return `<section class="run run-pause${enter}">${top}
 <p class="run-where"><b>Runde ${st.round} geschafft</b><span>noch ${ROUNDS - st.round}</span></p>
 ${ring(r, 'Pause')}
 <div class="row two"><button class="quiet" data-act="plus">+15 s</button><button class="go" data-act="next">Weiter</button></div>
@@ -211,19 +242,15 @@ ${teaser('Als Nächstes')}
   const key = `${r.unit}${st.i + 1}`;
   const lvl = levelOf(state.levels, r.person, key);
   const target = lvl === -1 ? e.easier : lvl === 1 ? e.harder : e.reps;
-  const id = `${r.person}-${key}`;
-  const open = state.open.has(id);
   const seg = ['Leichter', 'Normal', 'Schwerer'].map((label, k) => `<button type="button" data-act="level" data-key="${key}" data-v="${k - 1}" aria-pressed="${lvl === k - 1}">${label}</button>`).join('');
   const last = !nw;
   const beforePause = steps[r.step + 1]?.kind === 'pause';
-  return `<section class="run run-ex${lvl === 1 ? ' up' : ''}">${top}
+  return `<section class="run run-ex${lvl === 1 ? ' up' : ''}${enter}">${top}
 <p class="run-where"><b>Runde ${st.round} von ${ROUNDS}</b><span>Übung ${st.i + 1} von ${ex.length}</span></p>
-<div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
+<div class="run-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}${helpBtn(r.person, r.unit, st.i)}</div>
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}</p>
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
-<button class="how-btn" data-act="how" data-id="${id}" aria-expanded="${open}">Wie geht das?${I.chev}</button>
-${open ? `<div class="how"><p>${esc(e.how)}</p><dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl></div>` : ''}
 <button class="go big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
 ${last ? '' : beforePause ? `<div class="run-next"><span class="nx-label">Danach</span><b>${p.pause[1]} s Pause</b></div>` : teaser('Danach')}
 ${r.step > 1 ? '<button class="back" data-act="back">Zurück</button>' : ''}
@@ -482,7 +509,15 @@ function goStep(k) {
   if (st.kind === 'pause') { r.total = PLANS[r.person].pause[1]; r.end = Date.now() + r.total * 1000; } else { r.end = null; r.total = 60; }
   state.open.clear(); saveRun(); render(); window.scrollTo(0, 0);
 }
-function advance() { if (state.run) { navigator.vibrate?.(20); goStep(state.run.step + 1); } }
+function advance() { if (state.run) { navigator.vibrate?.(20); state.enter = true; goStep(state.run.step + 1); } }
+// „Geschafft“: Haken hüpft kurz, der Schritt gleitet nach links weg, der nächste kommt von rechts.
+function doneTap(btn) {
+  const sec = root.querySelector('.run');
+  if (reduced || !sec || sec.classList.contains('leave')) { if (!sec?.classList.contains('leave')) advance(); return; }
+  btn.classList.add('tapped');
+  setTimeout(() => sec.classList.add('leave'), 160);
+  setTimeout(advance, 420);
+}
 
 function finishRun(mini = false) {
   const unit = state.run.unit;
@@ -556,7 +591,7 @@ root.addEventListener('click', async (e) => {
   if (act === 'me') { state.me = el.dataset.p; state.look = state.me; store.set(KEY.me, state.me); state.unit = null; state.run = loadRun(); render(); }
   if (act === 'look') { state.look = el.dataset.p; if (!el.dataset.stay) { state.view = 'fort'; window.scrollTo(0, 0); } render(); }
   if (act === 'swap') { const cur = state.unit || nextUnit(state.ticks, state.me); state.unit = cur === 'A' ? 'B' : 'A'; render(); }
-  if (act === 'how') { const id = el.dataset.id; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); }
+  if (act === 'help') helpSheet(el.dataset.p, el.dataset.u, Number(el.dataset.i));
   if (act === 'level') {
     const level = Number(el.dataset.v);
     const before = badges(state.ticks, state.levels, state.me, badgeOpts(state.me));
@@ -567,7 +602,7 @@ root.addEventListener('click', async (e) => {
   }
   if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');
   if (act === 'start') startRun();
-  if (act === 'next') advance();
+  if (act === 'next') doneTap(el);
   if (act === 'back' && state.run) goStep(state.run.step - 1);
   if (act === 'warmgo' && state.run) { unlockAudio(); state.run.total = 60; state.run.end = Date.now() + 60000; saveRun(); render(); }
   if (act === 'plus' && state.run?.end) { state.run.end += 15000; state.run.total += 15; saveRun(); runClock(); }
