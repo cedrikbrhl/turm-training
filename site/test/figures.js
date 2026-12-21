@@ -124,7 +124,7 @@ export const FIGURES = {
   pike: {
     view: 'side', props: ground,
     keys: [
-      { p: [59, 58], t: 133, hd: 14, a: { to: [33, G], bend: -1 }, l: { to: [78, G], bend: 1 } },
+      { p: [59, 58], t: 133, hd: 14, a: { to: [33, G], bend: 1 }, l: { to: [78, G], bend: 1 } },
       { p: [58, 62], t: 120, hd: 24, a: { to: [33, G], bend: 1 }, l: { to: [78, G], bend: 1 } },
     ],
   },
@@ -145,7 +145,7 @@ export const FIGURES = {
   inclinepush: {
     view: 'side', props: bench(18, 40, 78) + ground,
     keys: [
-      plank([82, G], -139, { hd: 0, a: { to: [33, 77], bend: -1 } }),
+      plank([82, G], -139, { hd: 0, a: { to: [33, 77], bend: 1 } }),
       plank([82, G], -153, { hd: 0, a: { to: [33, 77], bend: 1 } }),
     ],
   },
@@ -194,9 +194,10 @@ export const FIGURES = {
   },
   armcircle: {
     view: 'front', props: ground, cycle: true,
+    // gestreckte Arme seitlich, die Hände ziehen kleine Kreise
     keys: [0, 90, 180, 270].map((deg) => {
-      const [dx, dy] = dir(deg, 5);
-      return { p: [50, G - 32.5], a1: { to: [21 + dx, 40 + dy], bend: 1 }, a2: { to: [79 - dx, 40 + dy], bend: -1 }, l1: { to: [44, G], bend: 1 }, l2: { to: [56, G], bend: -1 } };
+      const up = 12 * Math.sin(rad(deg)), wr = 6 * Math.cos(rad(deg));
+      return { p: [50, G - 32.5], a1: [180 + up, 180 + up + wr], a2: [-up, -up - wr], l1: { to: [44, G], bend: 1 }, l2: { to: [56, G], bend: -1 } };
     }),
   },
   pullapart: {
@@ -208,20 +209,42 @@ export const FIGURES = {
   },
 };
 
+/* ---------- Zwischenbilder ---------- */
+// Winkel auf dem kürzesten Weg überblenden (nie einmal rundherum).
+const lerpAng = (a, b, t) => a + ((((b - a) % 360) + 540) % 360 - 180) * t;
+const ang = (a, b) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+const LIMBS = { front: [['a1', 's1', 'e1', 'w1'], ['a2', 's2', 'e2', 'w2'], ['l1', 'p1', 'k1', 'f1'], ['l2', 'p2', 'k2', 'f2']],
+  side: [['a', 's', 'e', 'w'], ['a2', 's', 'e2', 'w2'], ['l', 'p', 'k', 'f'], ['l2', 'p', 'k2', 'f2']] };
+const pinned = (x, y) => x && y && !Array.isArray(x) && !Array.isArray(y) && (x.bend || 1) === (y.bend || 1) && !x.via === !y.via;
+
+// Pose zwischen A und B. Hände oder Füße, die an einem Punkt bleiben, bleiben dort;
+// alles andere bewegt sich über die Gelenkwinkel, so kippt kein Ellbogen und kein Knie.
+function between(f, A, B, t) {
+  const JA = joints(f, A), JB = joints(f, B);
+  const P = { p: lerp(A.p, B.p, t), t: lerpAng(A.t ?? -90, B.t ?? -90, t), hd: lerp(A.hd || 0, B.hd || 0, t), sh: lerp(A.sh || 0, B.sh || 0, t) };
+  for (const [k, r, m, e] of LIMBS[f.view]) {
+    const a = A[k] ?? (k === 'a2' ? A.a : A.l), b = B[k] ?? (k === 'a2' ? B.a : B.l);
+    if (a === undefined) continue;
+    if (pinned(a, b)) { P[k] = { to: lerp(a.to, b.to, t), bend: a.bend || 1, ...(a.via ? { via: lerp(a.via, b.via, t) } : {}) }; continue; }
+    P[k] = [lerpAng(ang(JA[r], JA[m]), ang(JB[r], JB[m]), t), lerpAng(ang(JA[m], JA[e]), ang(JB[m], JB[e]), t)];
+  }
+  return P;
+}
+
 /* ---------- Zeichnen ---------- */
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 // Zwischenbilder: Gelenkwinkel werden überblendet, nicht die Linien. So bewegen sich Arme im Bogen.
 function frames(f) {
-  const n = 6, k = f.keys, out = [], times = [];
+  const n = 8, k = f.keys, out = [], times = [];
   if (f.cycle) {
-    for (let i = 0; i < k.length; i++) for (let j = 0; j < n; j++) { out.push(lerp(k[i], k[(i + 1) % k.length], j / n)); times.push((i * n + j) / (k.length * n)); }
+    for (let i = 0; i < k.length; i++) for (let j = 0; j < n; j++) { out.push(between(f, k[i], k[(i + 1) % k.length], j / n)); times.push((i * n + j) / (k.length * n)); }
     out.push(k[0]); times.push(1);
     return { poses: out, times, dur: '2.4s' };
   }
   const up = f.tempo === 'hold' ? 0.5 : 0.38; // schnell hin, langsam zurück
-  for (let j = 0; j <= n; j++) { out.push(lerp(k[0], k[1], ease(j / n))); times.push(up * (j / n)); }
-  for (let j = 1; j <= n; j++) { out.push(lerp(k[1], k[0], ease(j / n))); times.push(up + (1 - up) * (j / n)); }
+  for (let j = 0; j <= n; j++) { out.push(between(f, k[0], k[1], ease(j / n))); times.push(up * (j / n)); }
+  for (let j = 1; j <= n; j++) { out.push(between(f, k[1], k[0], ease(j / n))); times.push(up + (1 - up) * (j / n)); }
   return { poses: out, times, dur: f.tempo === 'hold' ? '3.4s' : '2.8s' };
 }
 
