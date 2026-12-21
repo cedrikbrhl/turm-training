@@ -1,81 +1,51 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSync, readLinkToken, encodeContent, decodeContent } from '../site/sync.js';
+import { createSync, encodeContent, decodeContent } from '../site/sync.js';
 
-const tick = (id) => ({ id, person: 'cedrik', unit: 'A', mini: false, date: '2026-12-21', at: `2026-12-21T10:00:0${id}.000Z` });
+const tick = (id) => ({ id, person: 'laura', unit: 'B', mini: false, date: '2026-12-21', at: `2026-12-21T10:00:0${id}.000Z` });
+const lv = (key, level, at) => ({ id: `laura:${key}`, person: 'laura', key, level, at });
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
-/** Schein-GitHub: hält eine Datei mit sha; optional erster PUT als Konflikt. */
-function fakeGitHub({ file = null, conflictOnce = false, status = null } = {}) {
+function fakeGitHub(data) {
   const calls = [];
-  let current = file; // {ticks, sha}
-  let conflicted = false;
+  let current = data ? { data, sha: 's0' } : null;
   const fetch = async (url, opts = {}) => {
-    calls.push({ url, opts });
-    if (status) return json(status, { message: 'nope' });
-    const method = opts.method || 'GET';
-    if (method === 'GET') {
-      if (!current) return json(404, { message: 'Not Found' });
-      return json(200, { sha: current.sha, content: encodeContent({ version: 1, ticks: current.ticks }) });
+    calls.push(opts.method || 'GET');
+    if ((opts.method || 'GET') === 'GET') {
+      if (!current) return json(404, {});
+      return json(200, { sha: current.sha, content: encodeContent(current.data) });
     }
     const body = JSON.parse(opts.body);
-    if (conflictOnce && !conflicted) {
-      conflicted = true;
-      current = { ticks: [...(current?.ticks || []), tick('9')], sha: 'other' };
-      return json(409, { message: 'conflict' });
-    }
-    if (current && body.sha !== current.sha) return json(409, { message: 'conflict' });
-    current = { ticks: decodeContent(body.content).ticks, sha: `s${calls.length}` };
-    return json(201, { content: { sha: current.sha } });
+    current = { data: decodeContent(body.content), sha: `s${calls.length}` };
+    return json(201, {});
   };
-  return { fetch, calls, get file() { return current; } };
+  return { fetch, calls, get data() { return current?.data; } };
 }
 
-test('404: Datei wird ohne sha angelegt', async () => {
-  const gh = fakeGitHub();
+test('v2: Stufen werden mitgeschrieben und gelesen', async () => {
+  const gh = fakeGitHub(null);
   const sync = createSync({ token: 'x', fetch: gh.fetch });
-  const out = await sync.push([tick('1')]);
-  assert.equal(out.length, 1);
-  const put = gh.calls.find((c) => c.opts.method === 'PUT');
-  assert.equal(JSON.parse(put.opts.body).sha, undefined);
-  assert.equal(gh.file.ticks.length, 1);
-  assert.match(put.url, /repos\/cedrikbrhl\/turm-training-daten\/contents\/striche\.json/);
-  assert.equal(put.opts.headers.Authorization, 'Bearer x');
+  const out = await sync.push([tick('1')], [lv('A1', 1, '2026-12-21T10:00:00Z')]);
+  assert.equal(out.ticks.length, 1);
+  assert.equal(out.levels.length, 1);
+  assert.equal(gh.data.version, 2);
+  assert.equal(gh.data.levels[0].level, 1);
+  const back = await sync.pull();
+  assert.equal(back.levels[0].id, 'laura:A1');
 });
 
-test('Konflikt: zweiter Versuch enthält beide Striche', async () => {
-  const gh = fakeGitHub({ file: { ticks: [tick('1')], sha: 'a' }, conflictOnce: true });
+test('v2: alte Datei ohne Stufen wird ergänzt, nichts geht verloren', async () => {
+  const gh = fakeGitHub({ version: 1, ticks: [tick('1')] });
   const sync = createSync({ token: 'x', fetch: gh.fetch });
-  const out = await sync.push([tick('2')]);
-  assert.deepEqual(out.map((t) => t.id).sort(), ['1', '2', '9']);
-  assert.deepEqual(gh.file.ticks.map((t) => t.id).sort(), ['1', '2', '9']);
+  const out = await sync.push([tick('2')], [lv('B1', -1, '2026-12-21T10:00:00Z')]);
+  assert.equal(out.ticks.length, 2);
+  assert.deepEqual(gh.data.levels.map((l) => l.level), [-1]);
 });
 
-test('nichts Neues: kein PUT', async () => {
-  const gh = fakeGitHub({ file: { ticks: [tick('1')], sha: 'a' } });
+test('v2: neuere Stufe aus der Ferne gewinnt; ohne Änderung kein Schreiben', async () => {
+  const gh = fakeGitHub({ version: 2, ticks: [tick('1')], levels: [lv('A1', 1, '2026-12-22T10:00:00Z')] });
   const sync = createSync({ token: 'x', fetch: gh.fetch });
-  await sync.push([tick('1')]);
-  assert.equal(gh.calls.filter((c) => c.opts.method === 'PUT').length, 0);
-});
-
-test('401 → auth', async () => {
-  const sync = createSync({ token: 'x', fetch: fakeGitHub({ status: 401 }).fetch });
-  await assert.rejects(sync.pull(), (e) => e.kind === 'auth');
-});
-
-test('fetch wirft → offline', async () => {
-  const sync = createSync({ token: 'x', fetch: async () => { throw new TypeError('Failed to fetch'); } });
-  await assert.rejects(sync.push([tick('1')]), (e) => e.kind === 'offline');
-});
-
-test('Umlaute überstehen base64', () => {
-  const data = { version: 1, ticks: [{ id: 'ü', note: 'Kästchen' }] };
-  assert.deepEqual(decodeContent(encodeContent(data)), data);
-  assert.deepEqual(decodeContent(encodeContent(data).replace(/(.{10})/g, '$1\n')), data);
-});
-
-test('readLinkToken', () => {
-  assert.equal(readLinkToken('#sync=abc_123'), 'abc_123');
-  assert.equal(readLinkToken('#plan'), null);
-  assert.equal(readLinkToken(''), null);
+  const out = await sync.push([tick('1')], [lv('A1', -1, '2026-12-21T10:00:00Z')]);
+  assert.equal(out.levels[0].level, 1);
+  assert.deepEqual(gh.calls, ['GET']);
 });

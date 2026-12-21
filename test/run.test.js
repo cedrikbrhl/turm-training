@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLANS } from '../site/test/plans.js';
-import { warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/test/run.js';
+import { PLANS } from '../site/plans.js';
+import { warmupMoves, warmFig, buildSteps, roundsDone, nextWork } from '../site/run.js';
 
 test('Aufwärmen wird in Übungen zerlegt', () => {
   assert.deepEqual(warmupMoves(PLANS.cedrik.warmup), [
@@ -29,7 +29,7 @@ test('Geschaffte Runden und nächste Übung', () => {
 });
 
 test('jede Aufwärmübung bekommt ein Bild', async () => {
-  const { FIGURES } = await import('../site/test/figures.js');
+  const { FIGURES } = await import('../site/figures.js');
   const figs = (p) => warmupMoves(PLANS[p].warmup).map((m) => warmFig(m.name));
   assert.deepEqual(figs('cedrik'), ['scappull', 'scappush', 'lunge']);
   assert.deepEqual(figs('laura'), ['armcircle', 'pullapart', 'scappull']);

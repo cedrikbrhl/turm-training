@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGURES, figureSvg } from '../site/test/figures.js';
+import { FIGURES, figureSvg } from '../site/figures.js';
 
 // Safari bricht eine Animation ab, wenn ein Wert fehlt.
 test('jede Figur bewegt sich ohne kaputte Werte', () => {

@@ -1,6 +1,6 @@
 // Turm-Training: Abgleich über eine Datei in einem privaten GitHub-Repository.
 // Der Schlüssel (fein abgestufter Token, nur dieses Repository, nur Inhalte) liegt nur auf dem Gerät.
-import { mergeTicks } from './logic.js';
+import { mergeTicks, mergeLevels } from './logic.js';
 
 export class SyncError extends Error {
   constructor(kind, message) {
@@ -30,6 +30,8 @@ export function readLinkToken(hash) {
 
 const sameIds = (a, b) => a.length === b.length && a.every((t, i) => t.id === b[i].id && !!t.deleted === !!b[i].deleted);
 
+const sameLevels = (a, b) => a.length === b.length && a.every((l, i) => l.id === b[i].id && l.at === b[i].at && l.level === b[i].level);
+
 export function createSync({ token, repo = 'cedrikbrhl/turm-training-daten', path = 'striche.json', fetch = globalThis.fetch.bind(globalThis) }) {
   const url = `https://api.github.com/repos/${repo}/contents/${path}`;
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -46,24 +48,26 @@ export function createSync({ token, repo = 'cedrikbrhl/turm-training-daten', pat
 
   async function pull() {
     const res = await call();
-    if (res.status === 404) return { ticks: [], sha: null };
+    if (res.status === 404) return { ticks: [], levels: [], sha: null };
     if (res.status === 401 || res.status === 403) throw new SyncError('auth', 'Schlüssel ungültig oder abgelaufen');
     if (!res.ok) throw new SyncError('other', `GitHub antwortet mit ${res.status}`);
     const body = await res.json();
     const data = decodeContent(body.content || '');
-    return { ticks: Array.isArray(data.ticks) ? data.ticks : [], sha: body.sha };
+    return { ticks: Array.isArray(data.ticks) ? data.ticks : [], levels: Array.isArray(data.levels) ? data.levels : [], sha: body.sha };
   }
 
-  /** Lädt, führt zusammen, schreibt zurück. Gibt die zusammengeführte Liste zurück. */
-  async function push(localTicks) {
+  /** Lädt, führt zusammen, schreibt zurück. Gibt {ticks, levels} zusammengeführt zurück. */
+  async function push(localTicks, localLevels = []) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const remote = await pull();
-      const merged = mergeTicks(remote.ticks, localTicks);
-      if (remote.sha && sameIds(merged, mergeTicks(remote.ticks, []))) return merged;
-      const body = { message: `Striche (${merged.length})`, content: encodeContent({ version: 1, ticks: merged }) };
+      const ticks = mergeTicks(remote.ticks, localTicks);
+      const levels = mergeLevels(remote.levels, localLevels);
+      const unchanged = remote.sha && sameIds(ticks, mergeTicks(remote.ticks, [])) && sameLevels(levels, mergeLevels(remote.levels, []));
+      if (unchanged) return { ticks, levels };
+      const body = { message: `Striche (${ticks.length})`, content: encodeContent({ version: 2, ticks, levels }) };
       if (remote.sha) body.sha = remote.sha;
       const res = await call({ method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
-      if (res.ok) return merged;
+      if (res.ok) return { ticks, levels };
       if (res.status === 409 || res.status === 422) continue; // jemand war schneller: neu laden und nochmal
       if (res.status === 401 || res.status === 403 || res.status === 404) throw new SyncError('auth', 'Schlüssel ungültig oder ohne Schreibrecht');
       throw new SyncError('other', `GitHub antwortet mit ${res.status}`);
