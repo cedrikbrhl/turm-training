@@ -182,11 +182,22 @@ p { margin: 0; }
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
   padding: 2px;
-  animation: glow-spin 3s linear infinite;
+  animation: glow-spin 2.6s infinite;
 }
+/* gleicher Takt wie die Figuren: schnell hoch, langsam zurück; Halteübungen halb-halb */
+.go.glow-hold::before, .go.glow-hold::after { animation-name: glow-spin-hold; animation-duration: 3.2s; }
 /* derselbe Bogen leicht weichgezeichnet, damit er sanft schimmert */
 .go.glow::after { inset: -1px; padding: 3px; filter: blur(3px); opacity: .7; }
-@keyframes glow-spin { to { --glow-a: 360deg; } }
+@keyframes glow-spin {
+  0% { --glow-a: 0deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
+  35% { --glow-a: 180deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
+  100% { --glow-a: 360deg; }
+}
+@keyframes glow-spin-hold {
+  0% { --glow-a: 0deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
+  50% { --glow-a: 180deg; animation-timing-function: cubic-bezier(.45,0,.55,1); }
+  100% { --glow-a: 360deg; }
+}
 
 /* Training Schritt für Schritt */
 .run { display: grid; gap: 14px; }

@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-6';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-6';
-import { createSync, readLinkToken } from './sync.js?v=2-6';
-import { figureSvg } from './figures.js?v=2-6';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-6';
+import { PLANS, PEOPLE } from './plans.js?v=2-7';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-7';
+import { createSync, readLinkToken } from './sync.js?v=2-7';
+import { figureSvg, figureTempo } from './figures.js?v=2-7';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-7';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
@@ -248,7 +248,7 @@ ${teaser('Als Nächstes')}
 <h1 class="run-name">${esc(e.name)}</h1>
 <p class="run-target">${esc(target)}</p>
 <div class="seg" role="group" aria-label="Stufe für ${esc(e.name)}">${seg}</div>
-<button class="go glow big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
+<button class="go glow${figureTempo(e.fig) === 'hold' ? ' glow-hold' : ''} big" data-act="next">${I.check}${last ? `Einheit ${r.unit} geschafft` : 'Geschafft'}</button>
 ${last ? '' : beforePause ? `<div class="run-next"><span class="nx-label">Danach</span><b>${p.pause[1]} s Pause</b></div>` : teaser('Danach')}
 ${r.step > 1 ? '<button class="back" data-act="back">Zurück</button>' : ''}
 </section>`;

@@ -110,6 +110,9 @@ export const FIGURES = {
 const pt = (pose, base, name) => pose[name] || base[name];
 const path = (lines, pose, base) => lines.map((l) => 'M' + l.map((n) => pt(pose, base, n).join(' ')).join(' L')).join(' ');
 
+/** Takt der Figur: 'hold' (3,2 s, halb-halb) oder normal (2,6 s, schnell hoch). */
+export const figureTempo = (key) => (FIGURES[key]?.tempo === 'hold' ? 'hold' : 'rep');
+
 /** SVG für eine Übung. still = keine Bewegung (Start blass, Ende kräftig). */
 export function figureSvg(key, { still = false, label = '' } = {}) {
   const f = FIGURES[key];
