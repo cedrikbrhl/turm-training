@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js';
-import { createSync, readLinkToken } from './sync.js';
-import { figureSvg } from './figures.js';
-import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js';
+import { PLANS, PEOPLE } from './plans.js?v=2-2';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, badges } from './logic.js?v=2-2';
+import { createSync, readLinkToken } from './sync.js?v=2-2';
+import { figureSvg } from './figures.js?v=2-2';
+import { buildSteps, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-2';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run' };
