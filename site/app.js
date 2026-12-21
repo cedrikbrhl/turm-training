@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-12';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, badges } from './logic.js?v=2-12';
-import { createSync, readLinkToken } from './sync.js?v=2-12';
-import { figureSvg, figureTempo } from './figures.js?v=2-12';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-12';
+import { PLANS, PEOPLE } from './plans.js?v=2-13';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, badges } from './logic.js?v=2-13';
+import { createSync, readLinkToken } from './sync.js?v=2-13';
+import { figureSvg, figureTempo } from './figures.js?v=2-13';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-13';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask' };
@@ -68,10 +68,11 @@ function tally(list, goal, cls = '') {
   let paths = '';
   for (let i = 0; i < n; i++) {
     const g = Math.floor(i / 5), j = i % 5, x0 = g * 42;
-    const d = j < 4
-      ? `M${(x0 + 6 + j * 7.5 + jit(i, 1) * 2).toFixed(1)} ${(5 + jit(i, 2) * 3).toFixed(1)}L${(x0 + 6 + j * 7.5 + jit(i, 3) * 2.5).toFixed(1)} ${(35 + jit(i, 4) * 3).toFixed(1)}`
-      : `M${(x0 + jit(i, 5) * 2).toFixed(1)} ${(30 + jit(i, 6) * 2).toFixed(1)}L${(x0 + 34 + jit(i, 7) * 2).toFixed(1)} ${(10 + jit(i, 8) * 2).toFixed(1)}`;
     const t = list[i];
+    const short = !!t?.mini; // kurze Version = kürzerer Strich
+    const d = j < 4
+      ? `M${(x0 + 6 + j * 7.5 + jit(i, 1) * 2).toFixed(1)} ${((short ? 18 : 5) + jit(i, 2) * 3).toFixed(1)}L${(x0 + 6 + j * 7.5 + jit(i, 3) * 2.5).toFixed(1)} ${(35 + jit(i, 4) * 3).toFixed(1)}`
+      : `M${(x0 + (short ? 8 : 0) + jit(i, 5) * 2).toFixed(1)} ${((short ? 26 : 30) + jit(i, 6) * 2).toFixed(1)}L${(x0 + (short ? 26 : 34) + jit(i, 7) * 2).toFixed(1)} ${((short ? 14 : 10) + jit(i, 8) * 2).toFixed(1)}`;
     const c = !t ? 'ghost' : t.mini ? 'mini' : '';
     paths += `<path class="st ${c}${t && t.id === state.fresh ? ' fresh' : ''}" d="${d}" pathLength="1"/>`;
   }
@@ -126,12 +127,13 @@ const helpBtn = (p, u, i) => `<button class="help" data-act="help" data-p="${p}"
 
 function helpSheet(p, u, i) {
   const e = PLANS[p].units[u].exercises[i];
+  const cur = levelOf(state.levels, p, `${u}${i + 1}`);
   const el = document.createElement('div');
   el.className = `sheet-bg p-${p}`;
   el.innerHTML = `<div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
 <div class="help-fig">${figureSvg(e.fig, { still: reduced, label: `Figur: ${e.name}` })}</div>
 <h2 id="sh-t">${esc(e.name)}</h2><p class="help-how">${esc(e.how)}</p>
-<dl><dt>Leichter</dt><dd>${esc(e.easier)}</dd><dt>Normal</dt><dd>${esc(e.reps)}</dd><dt>Schwerer</dt><dd>${esc(e.harder)}</dd></dl>
+<dl>${Array.from({ length: maxLevel(e) + 2 }, (_, k) => k - 1).map((l) => `<div${l === cur ? ' class="cur"' : ''}><dt>Stufe ${l + 2}</dt><dd>${esc(stepTarget(e, l))}</dd></div>`).join('')}</dl>
 <button class="go" data-sheet="ok">Alles klar</button></div>`;
   el.addEventListener('click', (ev) => { if (ev.target === el || ev.target.closest('[data-sheet]')) el.remove(); });
   document.body.append(el);

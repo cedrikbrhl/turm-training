@@ -43,7 +43,8 @@ test('jede Aufwärmübung bekommt ein Bild', async () => {
 test('Stufenleiter: jede Übung hat 5 Stufen, Zielangabe je Stufe', () => {
   for (const p of Object.values(PLANS)) for (const u of Object.values(p.units)) for (const e of u.exercises) {
     assert.equal(maxLevel(e), 3, e.name);
-    for (let l = -1; l <= 3; l++) assert.ok(stepTarget(e, l), `${e.name} ${l}`);
+    for (let l = -1; l <= 3; l++) assert.match(stepTarget(e, l), /\d/, `${e.name} Stufe ${l + 2} nennt keine Wiederholungen`);
+    assert.doesNotMatch([e.harder, ...e.more].join(' '), /später|schwerere Kettlebell/, e.name);
   }
   const e = PLANS.cedrik.units.A.exercises[0];
   assert.equal(stepTarget(e, 0), '5–6');
