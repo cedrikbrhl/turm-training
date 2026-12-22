@@ -28,7 +28,7 @@
 <main id="list"></main>
 <script type="module">
 import { figureSvg as alt } from './figures.js?v=vergleich';
-import { figureSvg as neu, drawFigures } from './figures-neu.js?v=1';
+import { figureSvg as neu, drawFigures } from './figures-neu.js?v=2';
 const NAMES = { pullup: 'Klimmzüge', chinup: 'Chin-ups', dips: 'Dips', dipsband: 'Dips mit Band', splitsquat: 'Split-Kniebeuge', legraise: 'Hängendes Beinheben', pike: 'Pike-Liegestütze', rdl: 'Einbein-Kreuzheben', hollow: 'Hollow Hold', inclinepush: 'Erhöhte Liegestütze', kneeraise: 'Knieheben im Turm', row: 'Kettlebell-Rudern', goblet: 'Goblet-Kniebeuge', shouldertap: 'Schulter-Tippen', lunge: 'Ausfallschritte rückwärts', scappull: 'Aufwärmen: Schulterblätter im Hang', scappush: 'Aufwärmen: Schulterblätter im Stütz', armcircle: 'Aufwärmen: Armkreisen', pullapart: 'Aufwärmen: Band auseinanderziehen' };
 document.getElementById('list').innerHTML = Object.entries(NAMES).map(([k, n]) => `<section><h2>${n}</h2><div class="altneu"><figure><div class="kachel">${alt(k, { label: `${n}, alt` })}</div><figcaption>Alt</figcaption></figure><figure><div class="kachel">${neu(k, { label: `${n}, neu` })}</div><figcaption>Neu</figcaption></figure></div></section>`).join('');
 const old = [...document.querySelectorAll('svg.fx:not([data-fig])')];

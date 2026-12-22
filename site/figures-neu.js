@@ -134,9 +134,9 @@ export const FIGURES = {
     pose: (t) => ({
       hip: mix([1.5, 35.4, 0], [-5.5, 21, 0], t), lean: mix(5, 14, t), flex: mix(2, 4, t), nod: mix(-4, -14, t),
       arms: both({ hand: null, pole: [-0.2, -1, 0.5], chest: [6.6, -6, 1.6] }),
-      legs: { near: { ankle: [9, ANKLE, 1], toe: 0 }, far: { ankle: [-21.5, 20.8, 1], pole: [1, -0.6, 0.05], toe: 188 } },
+      legs: { near: { ankle: [9, ANKLE, 1], toe: 0 }, far: { ankle: [-21.5, 19.6, 1], pole: [1, -0.6, 0.05], toe: 188 } },
     }),
-    under: (P) => floor(P) + bench(P, -35, -18, 17),
+    under: (P) => floor(P) + bench(P, -35, -18, 18.6),
     load: 'dumbbell',
   },
 
