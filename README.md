@@ -1,4 +1,6 @@
-# Turm-Training
+# Duo
+
+Früher „Turm-Training“. Adresse, Repository und Speichernamen heißen weiter so.
 
 Web-App mit Cedriks und Lauras Trainingsplänen für den Fitnessturm: Plan ansehen, Einheiten abhaken, Strichliste pro Monat. Fürs Handy gebaut, läuft auch im Browser.
 

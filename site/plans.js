@@ -9,7 +9,7 @@ export const PEOPLE = ['cedrik', 'laura'];
 export const PLANS = {
   cedrik: {
     name: 'Cedrik',
-    title: 'Cedriks Turm-Training',
+    title: 'Cedriks Training',
     subtitle: 'Ganzkörper · 3× pro Woche · je 10–12 Minuten · Einheit A und B im Wechsel',
     warmup: '2 Minuten: 10 Scapula-Pull-ups, 10 Scapula-Push-ups, 10 Ausfallschritte, 20 s locker an der Stange hängen.',
     flow: '3 Runden 1 → 2 → 3 → 4, danach 45–60 s Pause. Jeder Satz endet mit 1–2 Wdh. Reserve.',
@@ -43,7 +43,7 @@ export const PLANS = {
   },
   laura: {
     name: 'Laura',
-    title: 'Lauras Turm-Training',
+    title: 'Lauras Training',
     subtitle: '2–3× pro Woche · je 10–12 Minuten · Einheit A und B im Wechsel',
     warmup: '2 Minuten: 10× Armkreisen, 10× Band vor der Brust auseinanderziehen, 5× Schulterblätter im Hang nach unten ziehen, 20 s locker an der Stange hängen.',
     flow: '3 Runden: Übung 1 → 2 → 3 → 4, danach 30–60 s durchatmen. Jeden Satz beenden, wenn noch 1–2 saubere Wiederholungen gehen. Technik vor Tiefe.',

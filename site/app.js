@@ -1,9 +1,9 @@
-// Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-19';
-import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-19';
-import { createSync, readLinkToken } from './sync.js?v=2-19';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-19';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-19';
+// Duo (früher Turm-Training, seit 22.12.2026 umbenannt; Adresse und Speichernamen bleiben): Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
+import { PLANS, PEOPLE } from './plans.js?v=2-20';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-20';
+import { createSync, readLinkToken } from './sync.js?v=2-20';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-20';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-20';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -99,9 +99,9 @@ function coin(b, big = false) {
 /* ---------- Ansichten ---------- */
 function lockView(wrong = false) {
   return `<main class="lock"><form data-form="lock" class="${wrong ? 'shake' : ''}">
-<img src="icon-180.png" alt="" width="88" height="88" class="lock-icon">
-<h1>Turm-Training</h1>
-<input class="sr" type="text" name="user" value="Turm-Training" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+<img src="duo-180.png" alt="" width="88" height="88" class="lock-icon">
+<h1>Duo</h1>
+<input class="sr" type="text" name="user" value="Duo" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
 <label for="code">Kennwort</label>
 <input id="code" type="password" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" maxlength="${CODE.length}" autofocus>
 ${wrong ? '<p class="small lock-hint" role="alert">Das war nicht richtig. Noch mal?</p>' : ''}
@@ -825,7 +825,7 @@ root.addEventListener('click', async (e) => {
   if (act === 'share') {
     const url = `${location.origin}${location.pathname}#sync=${store.get(KEY.token)}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Turm-Training verbinden', url });
+      if (navigator.share) await navigator.share({ title: 'Duo verbinden', url });
       else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
     } catch { /* abgebrochen */ }
   }

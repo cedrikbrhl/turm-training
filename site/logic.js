@@ -208,7 +208,7 @@ export function badges(ticks, levels, person, { goal, perWeek, other }, now = ne
     { id: 'first', glyph: '1', title: 'Erste Einheit', hint: 'Die erste Einheit abhaken', got: total >= 1 },
     { id: 'ab', glyph: 'AB', title: 'A und B', hint: 'A und B in derselben Woche', got: [...units.values()].some((s) => s.size === 2) },
     { id: 'short3', glyph: '½', title: 'Kurz zählt', hint: '3 kurze Einheiten', got: live.filter((t) => t.mini).length >= 3 },
-    { id: 'team', glyph: '♥', title: 'Turm-Team', hint: 'Beide trainieren in derselben Woche', got: team },
+    { id: 'team', glyph: '♥', title: 'Team', hint: 'Beide trainieren in derselben Woche', got: team },
     { id: 'ten', glyph: '10', title: '10 Einheiten', hint: '10 Einheiten insgesamt', got: total >= 10 },
     { id: 'month', glyph: '★', title: 'Monatsziel', hint: `${goal} Einheiten in einem Monat`, got: [...months.values()].some((c) => c >= goal) },
     { id: 'harder', glyph: '▲', title: 'Eine Stufe höher', hint: 'Eine Übung über „Normal“ hinaus steigern', got: levels.some((l) => l.person === person && peakOf(l) >= 1) },
