@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Bewegungs-Check</title>
-<link rel="stylesheet" href="app.css?v=check">
+<link rel="stylesheet" href="app.css?v=check2">
 <style>
   /* Prüfseite: zeigt, welche Art von Bewegung auf diesem Gerät läuft. Keine Daten, kein Kennwort nötig. */
   body { padding: 20px 16px 40px; }
@@ -30,15 +30,15 @@
   <div class="t"><b>B</b><div class="stage"><svg viewBox="0 0 100 100"><circle cx="20" cy="50" r="12" fill="var(--c)"><animate attributeName="cx" values="20;80;20" dur="1.6s" repeatCount="indefinite"/></circle></svg></div><small>einfacher Punkt (SVG)</small></div>
   <div class="t"><b>C</b><div class="stage"><div class="sq css-move"></div></div><small>Quadrat (CSS)</small></div>
   <div class="t"><b>D</b><div class="stage"><div class="sq" id="d"></div></div><small>Quadrat (Skript)</small></div>
-  <div class="t"><b>E</b><div class="stage" id="e"></div><small>Figur, vom Skript gesteuert</small></div>
+  <div class="t"><b>E</b><div class="stage" id="e"></div><small>SVG-Punkt, vom Skript gesteuert</small></div>
   <div class="t"><b>F</b><div class="stage"><div class="sq" id="f"></div></div><small>Quadrat (Web-Animation)</small></div>
 </div>
 <div id="out">Messe …</div>
 <script type="module">
-import { figureSvg } from './figures.js?v=check';
+import { figureSvg, drawFigures } from './figures.js?v=check2';
 document.getElementById('a').innerHTML = figureSvg('pullup', { label: 'A' });
-document.getElementById('e').innerHTML = figureSvg('pullup', { label: 'E' });
-const svgA = document.querySelector('#a svg');
+document.getElementById('e').innerHTML = '<svg viewBox="0 0 100 100"><circle cx="20" cy="50" r="12" fill="var(--c)"><animate attributeName="cx" values="20;80;20" dur="1.6s" repeatCount="indefinite"/></circle></svg>';
+const svgA = document.querySelector('.stage svg animate').closest('svg'); // Feld B
 const svgE = document.querySelector('#e svg');
 svgE.pauseAnimations?.();
 const d = document.getElementById('d');
@@ -51,6 +51,7 @@ function loop(now) {
   const s = (now - start) / 1000;
   d.style.transform = `translateX(${Math.sin(s * 2) * 34}px)`;
   svgE.setCurrentTime?.(s % 4);
+  drawFigures(Math.max(0, s));
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

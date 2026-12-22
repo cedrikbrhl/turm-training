@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-17';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-17';
-import { createSync, readLinkToken } from './sync.js?v=2-17';
-import { figureSvg, figureTempo } from './figures.js?v=2-17';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-17';
+import { PLANS, PEOPLE } from './plans.js?v=2-18';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-18';
+import { createSync, readLinkToken } from './sync.js?v=2-18';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-18';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-18';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -468,43 +468,17 @@ function render() {
 function syncGlow() {
   const btn = root.querySelector('.go.glow');
   if (!btn || !btn.getAnimations) return;
-  const fig = root.querySelector('.run-fig svg, .mv-fig svg');
-  const t = figDrive && fig ? performance.now() - FIG_T0 : fig?.getCurrentTime ? fig.getCurrentTime() * 1000 : null;
-  if (t == null) return;
+  if (!root.querySelector('.run-fig svg, .mv-fig svg')) return;
+  const t = performance.now() - FIG_T0;
   btn.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; });
 }
 
-/* Manche iPhones halten die Uhr der SVG-Figuren an, Skripte laufen aber weiter
-   (Cedriks Prüfseite am 21.12.2026: „SVG-Uhr läuft: nein“, die vom Skript gesteuerte Figur bewegt sich).
-   Dann treibt das Skript alle Figuren selbst an, alle auf derselben Uhr. Mit ?drive zum Testen erzwingbar. */
+/* Alle Figuren laufen auf einer gemeinsamen Uhr und werden vom Skript gezeichnet. Die eingebaute
+   SVG-Uhr steht auf manchen iPhones still (Cedriks Prüfseite am 21.12.2026: „SVG-Uhr läuft: nein“). */
 const FIG_T0 = performance.now();
-let figDrive = false;
-function driveFigures(now) {
-  const t = (now - FIG_T0) / 1000;
-  document.querySelectorAll('svg.fx').forEach((s) => { s.pauseAnimations?.(); s.setCurrentTime?.(t); });
-  requestAnimationFrame(driveFigures);
-}
-function startFigureDrive() {
-  if (figDrive) return;
-  figDrive = true;
-  requestAnimationFrame(driveFigures);
-  requestAnimationFrame(syncGlow);
-}
-function checkFigureClock() {
-  if (figDrive) return;
-  if (new URLSearchParams(location.search).has('drive')) { startFigureDrive(); return; }
-  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  probe.setAttribute('aria-hidden', 'true');
-  probe.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
-  probe.innerHTML = '<circle cx="1" cy="1" r="1"><animate attributeName="r" values="1;0;1" dur="1s" repeatCount="indefinite"/></circle>';
-  document.body.append(probe);
-  const t0 = probe.getCurrentTime?.() ?? 0;
-  setTimeout(() => {
-    const t1 = probe.getCurrentTime?.() ?? 0;
-    probe.remove();
-    if (document.visibilityState !== 'visible') return; // später noch einmal, sobald die Seite sichtbar ist
-    if (t1 - t0 < 0.3) startFigureDrive();
-  }, 800);
+function runFigures(now) {
+  drawFigures(Math.max(0, now - FIG_T0) / 1000);
+  requestAnimationFrame(runFigures);
 }
 
 /* ---------- Belohnung ---------- */
@@ -832,10 +806,9 @@ render();
 if (store.get(KEY.ok) === '1') syncNow();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  checkFigureClock();
   syncNow();
   if (state.run) { keepAwake(true); runClock(); }
 });
 window.addEventListener('online', () => syncNow());
-checkFigureClock();
+requestAnimationFrame(runFigures);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

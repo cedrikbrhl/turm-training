@@ -357,21 +357,17 @@ html, button, a, input, label { touch-action: manipulation; }
 
 /* Figuren */
 .fx { width: 100%; height: 100%; }
-.fx-limb { fill: none; stroke: var(--c); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
-.fx-torso { fill: none; stroke: var(--c); stroke-width: 10.5; stroke-linecap: round; }
-.fx-propfill.dark { fill: var(--ink); }
-.fx-limb.back { stroke: var(--c-limb); }
-.fx-head { fill: var(--c); }
-.fx-hand { fill: var(--c); }
+.fx-body, .fx-head { fill: var(--c); }
+.back .fx-body { fill: var(--c-limb); } /* abgewandte Seite */
+.edge .fx-body, .fx-body.near { fill: color-mix(in oklab, var(--c) 84%, #7a1500); } /* Arm vor dem Körper */
 .fx-prop { stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
 .fx-prop.thin { stroke-width: 2; opacity: .45; }
 .fx-propfill { fill: var(--chalk-2); }
 .fx-ground { stroke: var(--chalk-2); stroke-width: 2; stroke-linecap: round; }
 .fx-weight { fill: var(--ink); }
 .fx-band { fill: none; stroke: var(--c2); stroke-width: 2.4; stroke-dasharray: 3 3; stroke-linecap: round; }
-.fx-ghost path { fill: none; stroke: var(--c); stroke-width: 5; opacity: .2; stroke-linecap: round; stroke-linejoin: round; }
-.fx-ghost path.t { stroke-width: 10; }
-.fx-ghost circle { fill: var(--c); opacity: .2; }
+.fx-ghost { opacity: .2; }
+.fx-ghost :is(.fx-prop, .fx-propfill, .fx-ground, .fx-weight, .fx-band) { display: none; }
 
 /* Ohne App trainiert: zwei Knöpfe in einer Karte */
 .finish { margin-top: 12px; gap: 10px; }
