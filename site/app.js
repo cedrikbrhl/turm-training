@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-18';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-18';
-import { createSync, readLinkToken } from './sync.js?v=2-18';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-18';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-18';
+import { PLANS, PEOPLE } from './plans.js?v=2-19';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-19';
+import { createSync, readLinkToken } from './sync.js?v=2-19';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-19';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-19';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -21,6 +21,9 @@ const state = {
   ticks: readList(KEY.ticks),
   levels: readList(KEY.levels),
   unit: null,
+  day: 'heute', // für welchen Tag „Ohne App trainiert?“ zählt: heute, gestern oder anders
+  dayDate: null, // gewähltes Datum bei „anders“
+  month: null, // Monat im Fortschritt (JJJJ-MM), null = laufender
   run: null, // laufende Einheit: { person, unit, date, step, end, total }
   open: new Set(), // aufgeklappte Übungen
   enter: false, // nächster Schritt gleitet herein
@@ -33,6 +36,7 @@ const root = document.getElementById('app');
 const other = (p) => (p === 'cedrik' ? 'laura' : 'cedrik');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const monthLong = (d = new Date()) => d.toLocaleDateString('de-DE', { month: 'long' });
+const dayBack = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDate(d); };
 const dayShort = (date) => { const [, m, d] = date.split('-'); return `${Number(d)}.${Number(m)}.`; };
 const badgeOpts = (p) => ({ goal: PLANS[p].goal, perWeek: PLANS[p].perWeek, other: other(p) });
 function save() { store.set(KEY.ticks, JSON.stringify(state.ticks)); store.set(KEY.levels, JSON.stringify(state.levels)); }
@@ -185,9 +189,18 @@ ${today.length ? `<p class="done-today">Heute schon geschafft: ${today.map((x) =
 <ol class="preview">${unit.exercises.map((e) => `<li><span class="pv-fig">${figureSvg(e.fig, { still: true, label: `Figur: ${e.name}` })}</span><span>${esc(e.name)}</span></li>`).join('')}</ol>
 <section class="finish card">
 <h2>Ohne App trainiert?</h2>
+${dayPick()}
 <div class="row two"><button class="quiet" data-act="done" data-mini="0">Einheit ${u} abhaken</button><button class="quiet" data-act="done" data-mini="1">Kurze Version</button></div>
 </section>
 ${buddyCard(o)}`;
+}
+
+// Für welchen Tag der Strich zählt.
+function pickedDay() { return state.day === 'gestern' ? dayBack(1) : state.day === 'anders' ? state.dayDate || dayBack(2) : localDate(new Date()); }
+function dayPick() {
+  const chip = (id, label) => `<button type="button" data-act="day" data-v="${id}" aria-pressed="${state.day === id}">${label}</button>`;
+  return `<div class="seg day-pick" role="group" aria-label="Tag">${chip('heute', 'Heute')}${chip('gestern', 'Gestern')}${chip('anders', 'Anderer Tag')}</div>
+${state.day === 'anders' ? `<input class="day-date" type="date" name="day" aria-label="Datum" max="${localDate(new Date())}" value="${pickedDay()}">` : ''}`;
 }
 
 /* ---------- Stufen: Regler, „Neue Stufe“, Einschätzung nach der Einheit ---------- */
@@ -356,9 +369,8 @@ function weeksStrip(p) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i * 7, 12);
     const key = weekKey(localDate(d));
     const n = liveTicks(state.ticks, p).filter((t) => weekKey(t.date) === key).length;
-    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     const blocks = Array.from({ length: Math.min(n, 5) }, () => '<i></i>').join('');
-    cols.push(`<div class="wk${n >= goal ? ' full' : ''}${i === 0 ? ' now' : ''}"><div class="stack" style="--goal:${goal}">${blocks}</div><span>${i === 0 ? 'jetzt' : `${mon.getDate()}.${mon.getMonth() + 1}.`}</span></div>`);
+    cols.push(`<div class="wk${n >= goal ? ' full' : ''}${i === 0 ? ' now' : ''}"><div class="stack" style="--goal:${goal}">${blocks}</div><span>${i === 0 ? 'jetzt' : `${i === 7 ? 'KW ' : ''}${Number(key.slice(-2))}`}</span></div>`);
   }
   return `<div class="weeks" role="img" aria-label="Einheiten pro Woche, letzte 8 Wochen">${cols.join('')}</div>`;
 }
@@ -377,7 +389,12 @@ function levelsCard(who) {
 function progressView() {
   const who = state.look, p = PLANS[who];
   const mine = who === state.me;
-  const month = monthTicks(who);
+  const months = byMonth(state.ticks, who).filter((m) => m.month <= localDate(new Date()).slice(0, 7)); // neuester zuerst
+  const at = Math.max(0, months.findIndex((m) => m.month === state.month));
+  const month = months[at].ticks;
+  const [my, mm] = months[at].month.split('-').map(Number);
+  const mName = `${monthLong(new Date(my, mm - 1, 1))}${my === new Date().getFullYear() ? '' : ` ${my}`}`;
+  const go = (k, label, cls) => `<button type="button" class="${cls}" data-act="month" data-v="${months[k]?.month || ''}" aria-label="${label}" ${months[k] ? '' : 'disabled'}>${I.chev}</button>`;
   const s = streak(state.ticks, who, p.perWeek);
   const best = bestStreak(state.ticks, who, p.perWeek);
   const left = Math.max(0, p.perWeek - weekCount(state.ticks, who));
@@ -387,7 +404,7 @@ function progressView() {
   const cm = monthCount(state.ticks, 'cedrik');
   return `${chooser('fort')}
 <section class="card p-${who}">
-<h2>${mine ? 'Dein' : `${p.name}s`} ${monthLong()}</h2>
+<h2>${mine ? 'Dein' : `${p.name}s`} ${mName}${months.length > 1 ? `<span class="month-nav">${go(at + 1, 'Früherer Monat', 'prev')}${go(at - 1, 'Späterer Monat', 'next')}</span>` : ''}</h2>
 <div class="big-tally">${tally(month, p.goal, 'large')}</div>
 <p class="count"><b>${month.length}</b> von ${p.goal}${month.length >= p.goal ? ' – Ziel geschafft!' : ''}</p>
 ${month.length ? `<div class="entries">${month.slice().reverse().map((t) => mine
@@ -574,12 +591,25 @@ function unlockAudio() {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
 }
 let wake = null;
+let wakeAsk = false;
 async function keepAwake(on) {
   try {
-    if (on && !wake && navigator.wakeLock && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
-    if (!on && wake) { await wake.release(); wake = null; }
+    if (on && !wake && !wakeAsk && navigator.wakeLock && document.visibilityState === 'visible') {
+      wakeAsk = true;
+      const lock = await navigator.wakeLock.request('screen').finally(() => { wakeAsk = false; });
+      if (!state.run) { await lock.release(); return; } // inzwischen beendet
+      wake = lock;
+      lock.addEventListener('release', () => { if (wake === lock) wake = null; });
+    }
+    if (!on && wake) { const lock = wake; wake = null; await lock.release(); }
   } catch { wake = null; }
 }
+// Nach einem Neuladen mitten im Training: der nächste Tipp schaltet Ton und Wachhalten wieder ein (iPhones erlauben Ton nur nach einem Tipp).
+document.addEventListener('click', () => {
+  if (!state.run) return;
+  if (audio?.state !== 'running') unlockAudio();
+  keepAwake(true);
+}, true);
 
 const GLOW = '<span class="glow-ring" aria-hidden="true"><i></i></span><span class="glow-ring soft" aria-hidden="true"><i></i></span>';
 
@@ -677,22 +707,24 @@ ${done ? '<button class="go" data-sheet="short">Als kurze Version abhaken</butto
   el.querySelector('[data-sheet]').focus();
 }
 
-function tickUnit(unit, mini, ask = false) {
+function tickUnit(unit, mini, ask = false, day = null) {
   const me = state.me, p = PLANS[me];
   const before = badges(state.ticks, state.levels, me, badgeOpts(me));
   const weekBefore = weekCount(state.ticks, me);
-  const tick = newTick(me, unit, mini);
+  const tick = newTick(me, unit, mini, new Date(), day);
+  const past = tick.date !== localDate(new Date());
   state.ticks = mergeTicks(state.ticks, [tick]);
   state.fresh = tick.id;
   store.set(KEY.ask, ask ? tick.id : null);
   state.unit = null; state.open.clear();
+  state.day = 'heute'; state.dayDate = null;
   window.scrollTo(0, 0);
   changed();
   navigator.vibrate?.([30, 40, 60]);
   confetti();
   const n = monthCount(state.ticks, me);
-  const week = weekBefore < p.perWeek && weekBefore + 1 >= p.perWeek;
-  toast(week ? 'Wochenziel geschafft!' : n === p.goal ? 'Monatsziel geschafft!' : `Strich Nummer ${n} im ${monthLong()}`);
+  const week = weekBefore < p.perWeek && weekCount(state.ticks, me) >= p.perWeek;
+  toast(past && !week ? `Nachgetragen: Einheit ${unit} am ${dayShort(tick.date)}` : week ? 'Wochenziel geschafft!' : n === p.goal ? 'Monatsziel geschafft!' : `Strich Nummer ${n} im ${monthLong()}`);
   const fresh = badges(state.ticks, state.levels, me, badgeOpts(me)).filter((b, i) => b.got && !before[i].got);
   if (fresh.length) setTimeout(() => celebrate(fresh), reduced ? 0 : 900);
 }
@@ -716,6 +748,16 @@ root.addEventListener('input', (e) => {
   if (f?.dataset.form === 'lock' && e.target.name === 'code' && e.target.value.trim().length >= CODE.length) f.requestSubmit();
 });
 
+// Datum nur merken, nicht neu zeichnen: sonst schließt sich die Datumsauswahl des iPhones.
+root.addEventListener('change', (e) => {
+  if (e.target.name !== 'day') return;
+  const today = localDate(new Date()), v = e.target.value;
+  if (v > today) toast('Nur bis heute möglich');
+  state.dayDate = v ? (v > today ? today : v) : null;
+});
+// iPhones beachten `max` nicht und können das Feld leeren: beim Schließen zeigt es wieder den Tag, der wirklich zählt.
+root.addEventListener('focusout', (e) => { if (e.target.name === 'day') e.target.value = pickedDay(); });
+
 root.addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
@@ -737,9 +779,9 @@ root.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const act = el.dataset.act;
-  if (act === 'view') { state.view = el.dataset.v; if (el.dataset.v !== 'heute') state.look = state.look || state.me; render(); window.scrollTo(0, 0); }
-  if (act === 'me') { state.me = el.dataset.p; state.look = state.me; store.set(KEY.me, state.me); state.unit = null; state.run = loadRun(); render(); }
-  if (act === 'look') { state.look = el.dataset.p; if (!el.dataset.stay) { state.view = 'fort'; window.scrollTo(0, 0); } render(); }
+  if (act === 'view') { state.view = el.dataset.v; state.month = null; if (el.dataset.v !== 'heute') state.look = state.look || state.me; render(); window.scrollTo(0, 0); }
+  if (act === 'me') { state.me = el.dataset.p; state.look = state.me; store.set(KEY.me, state.me); state.unit = null; state.month = null; state.run = loadRun(); render(); if (state.run) keepAwake(true); }
+  if (act === 'look') { state.look = el.dataset.p; state.month = null; if (!el.dataset.stay) { state.view = 'fort'; window.scrollTo(0, 0); } render(); }
   if (act === 'swap') { const cur = state.unit || nextUnit(state.ticks, state.me); state.unit = cur === 'A' ? 'B' : 'A'; render(); }
   if (act === 'help') helpSheet(el.dataset.p, el.dataset.u, Number(el.dataset.i));
   if (act === 'level') {
@@ -754,7 +796,9 @@ root.addEventListener('click', async (e) => {
   if (act === 'ratedone') rateDone();
   if (act === 'brkyes') breakDone(true);
   if (act === 'brkno') breakDone(false);
-  if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1');
+  if (act === 'done') tickUnit(state.unit || nextUnit(state.ticks, state.me), el.dataset.mini === '1', false, pickedDay());
+  if (act === 'day') { state.day = el.dataset.v; state.dayDate = null; render(); }
+  if (act === 'month') { state.month = el.dataset.v; render(); }
   if (act === 'start') startRun();
   if (act === 'next') { if (Date.now() - lastNext < 800) return; lastNext = Date.now(); doneTap(el); }
   if (act === 'back' && state.run) slideTo(state.run.step - 1, true);
@@ -804,6 +848,7 @@ if (store.get(KEY.ok) === '1') navigator.storage?.persist?.().catch(() => {});
 window.addEventListener('hashchange', () => { if (takeLinkToken()) { render(); syncNow(); } });
 render();
 if (store.get(KEY.ok) === '1') syncNow();
+if (state.run) keepAwake(true);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   syncNow();

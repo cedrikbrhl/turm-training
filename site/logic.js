@@ -51,21 +51,32 @@ function randomId() {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Neuer Strich für eine Person. */
-export function newTick(person, unit, mini, now = new Date()) {
-  return { id: randomId(), person, unit, mini: Boolean(mini), date: localDate(now), at: now.toISOString() };
+/** Neuer Strich für eine Person; `day` (JJJJ-MM-TT) trägt einen vergangenen Tag nach, alles andere zählt für heute. */
+export function newTick(person, unit, mini, now = new Date(), day = null) {
+  const today = localDate(now);
+  let when = now;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day || '') && day < today) {
+    const [y, m, d] = day.split('-').map(Number);
+    when = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds());
+  }
+  return { id: randomId(), person, unit, mini: Boolean(mini), date: localDate(when), at: when.toISOString() };
 }
 
 /* ---------- Version 2: Stufen, Wochen, Serie, Abzeichen ---------- */
 
 /** @typedef {{id:string, person:string, key:string, level:-1|0|1, at:string}} Level */
 
-/** Stufen zusammenführen: je id gewinnt der neueste Eintrag. */
+/** Höchste je erreichte Stufe eines Eintrags; `peak` steht nur dabei, wenn sie über der jetzigen liegt. */
+export const peakOf = (l) => Math.max(l.level, l.peak ?? l.level);
+
+/** Stufen zusammenführen: je id gewinnt der neueste Eintrag, die höchste je erreichte Stufe (peak) bleibt gemerkt. */
 export function mergeLevels(a, b) {
   const map = new Map();
   for (const l of [...a, ...b]) {
     const old = map.get(l.id);
-    if (!old || l.at > old.at) map.set(l.id, l);
+    const { peak: _, ...rec } = !old || l.at > old.at ? l : old;
+    const peak = old ? Math.max(peakOf(l), peakOf(old)) : peakOf(l);
+    map.set(l.id, peak > rec.level ? { ...rec, peak } : rec);
   }
   return [...map.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
@@ -200,7 +211,7 @@ export function badges(ticks, levels, person, { goal, perWeek, other }, now = ne
     { id: 'team', glyph: '♥', title: 'Turm-Team', hint: 'Beide trainieren in derselben Woche', got: team },
     { id: 'ten', glyph: '10', title: '10 Einheiten', hint: '10 Einheiten insgesamt', got: total >= 10 },
     { id: 'month', glyph: '★', title: 'Monatsziel', hint: `${goal} Einheiten in einem Monat`, got: [...months.values()].some((c) => c >= goal) },
-    { id: 'harder', glyph: '▲', title: 'Eine Stufe höher', hint: 'Eine Übung über „Normal“ hinaus steigern', got: levels.some((l) => l.person === person && l.level >= 1) },
+    { id: 'harder', glyph: '▲', title: 'Eine Stufe höher', hint: 'Eine Übung über „Normal“ hinaus steigern', got: levels.some((l) => l.person === person && peakOf(l) >= 1) },
     { id: 'streak4', glyph: '4', title: '4 Wochen am Stück', hint: `4 Wochen in Folge je ${perWeek} Einheiten`, got: bestStreak(ticks, person, perWeek, now) >= 4 },
     { id: 'quarter', glyph: '25', title: '25 Einheiten', hint: '25 Einheiten insgesamt', got: total >= 25 },
     { id: 'fifty', glyph: '50', title: '50 Einheiten', hint: '50 Einheiten insgesamt', got: total >= 50 },

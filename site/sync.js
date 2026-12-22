@@ -1,6 +1,6 @@
 // Turm-Training: Abgleich über eine Datei in einem privaten GitHub-Repository.
 // Der Schlüssel (fein abgestufter Token, nur dieses Repository, nur Inhalte) liegt nur auf dem Gerät.
-import { mergeTicks, mergeLevels } from './logic.js?v=2-18';
+import { mergeTicks, mergeLevels } from './logic.js?v=2-19';
 
 export class SyncError extends Error {
   constructor(kind, message) {
@@ -30,7 +30,7 @@ export function readLinkToken(hash) {
 
 const sameIds = (a, b) => a.length === b.length && a.every((t, i) => t.id === b[i].id && !!t.deleted === !!b[i].deleted && JSON.stringify(t.feel ?? null) === JSON.stringify(b[i].feel ?? null));
 
-const sameLevels = (a, b) => a.length === b.length && a.every((l, i) => l.id === b[i].id && l.at === b[i].at && l.level === b[i].level);
+const sameLevels = (a, b) => a.length === b.length && a.every((l, i) => l.id === b[i].id && l.at === b[i].at && l.level === b[i].level && l.peak === b[i].peak);
 
 export function createSync({ token, repo = 'cedrikbrhl/turm-training-daten', path = 'striche.json', fetch = globalThis.fetch.bind(globalThis) }) {
   const url = `https://api.github.com/repos/${repo}/contents/${path}`;
