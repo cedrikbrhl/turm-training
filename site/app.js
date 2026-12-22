@@ -1,9 +1,9 @@
 // Turm-Training: Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-16';
-import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-16';
-import { createSync, readLinkToken } from './sync.js?v=2-16';
-import { figureSvg, figureTempo } from './figures.js?v=2-16';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-16';
+import { PLANS, PEOPLE } from './plans.js?v=2-17';
+import { mergeTicks, liveTicks, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-17';
+import { createSync, readLinkToken } from './sync.js?v=2-17';
+import { figureSvg, figureTempo } from './figures.js?v=2-17';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-17';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -727,8 +727,9 @@ function tickUnit(unit, mini, ask = false) {
 async function freshReload() {
   try {
     const own = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.update().catch(() => {});
-    for (const k of await caches.keys()) await caches.delete(k);
+    // nur Eigenes: News Hub und Bücherregal liegen unter derselben Adresse
+    await (await navigator.serviceWorker?.getRegistration?.())?.update().catch(() => {});
+    for (const k of await caches.keys()) if (k.startsWith('turm-training-')) await caches.delete(k);
     await Promise.all([location.href.split('#')[0], 'index.html', 'sw.js', ...own].map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
   } catch {}
   location.reload();
