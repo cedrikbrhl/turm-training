@@ -1,9 +1,10 @@
 // Duo (früher Turm-Training, seit 22.12.2026 umbenannt; Adresse und Speichernamen bleiben): Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-21';
-import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges } from './logic.js?v=2-21';
-import { createSync, readLinkToken } from './sync.js?v=2-21';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-21';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-21';
+import { PLANS, PEOPLE } from './plans.js?v=2-22';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-22';
+import { createSync, readLinkToken } from './sync.js?v=2-22';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-22';
+import { vonUnten } from './blatt.js?v=2-22';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-22';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -127,6 +128,24 @@ ${stepper(key, e, lvl, editable)}
 </li>`;
 }
 
+/** Fenster von unten zeigen: geht weich auf und zu, lässt sich überall herunterziehen (24.12.2026). `gewaehlt(wert)`: getippter Knopf (data-sheet) oder null. */
+function zeigeFenster(el, gewaehlt = () => {}) {
+  document.body.append(el);
+  const blatt = el.querySelector('.sheet');
+  let zu = false;
+  const schliesse = (wert = null) => {
+    if (zu) return;
+    zu = true;
+    el.inert = true; el.classList.add('geht'); // die Seite dahinter ist sofort bedienbar
+    fenster.zu(() => { fenster.weg(); el.remove(); });
+    gewaehlt(wert);
+  };
+  const fenster = vonUnten(blatt, { schliesse });
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-sheet]'); if (e.target === el || b) schliesse(b?.dataset.sheet); });
+  fenster.auf();
+  el.querySelector('[data-sheet]').focus({ preventScroll: true });
+}
+
 const helpBtn = (p, u, i) => `<button class="help" data-act="help" data-p="${p}" data-u="${u}" data-i="${i}" aria-label="Hilfe: ${esc(PLANS[p].units[u].exercises[i].name)}">?</button>`;
 
 function helpSheet(p, u, i) {
@@ -139,9 +158,7 @@ function helpSheet(p, u, i) {
 <h2 id="sh-t">${esc(e.name)}</h2><p class="help-how">${esc(e.how)}</p>
 <dl>${Array.from({ length: maxLevel(e) + 2 }, (_, k) => k - 1).map((l) => `<div${l === cur ? ' class="cur"' : ''}><dt>Stufe ${l + 2}</dt><dd>${esc(stepTarget(e, l))}</dd></div>`).join('')}</dl>
 <button class="go" data-sheet="ok">Alles klar</button></div>`;
-  el.addEventListener('click', (ev) => { if (ev.target === el || ev.target.closest('[data-sheet]')) el.remove(); });
-  document.body.append(el);
-  el.querySelector('[data-sheet]').focus();
+  zeigeFenster(el);
 }
 
 // Mitmach-Karte: Ring ums Bild zeigt die Woche, darunter ein Satz, wie es gerade steht.
@@ -500,12 +517,18 @@ function runFigures(now) {
 
 /* ---------- Belohnung ---------- */
 let toastId;
-function toast(text) {
+function toast(text, zurueck = null) {
   document.querySelector('.toast')?.remove();
   const el = document.createElement('div');
   el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = text;
+  if (zurueck) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Rückgängig';
+    b.addEventListener('click', () => { el.remove(); zurueck(); }, { once: true });
+    el.classList.add('with-undo'); el.append(b);
+  }
   document.body.append(el);
-  clearTimeout(toastId); toastId = setTimeout(() => el.remove(), 3000);
+  clearTimeout(toastId); toastId = setTimeout(() => el.remove(), zurueck ? 6000 : 3000);
 }
 
 function confetti() {
@@ -530,10 +553,8 @@ function celebrate(newBadges) {
   el.className = 'sheet-bg';
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">${coin({ ...b, got: true }, true)}
 <p class="sheet-kicker">Neues Abzeichen</p><h2 id="sh-t">${esc(b.title)}</h2><p>${esc(b.hint)}</p>
-<button class="go" data-close>Weiter</button></div>`;
-  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
-  document.body.append(el);
-  el.querySelector('[data-close]').focus();
+<button class="go" data-sheet="ok">Weiter</button></div>`;
+  zeigeFenster(el);
 }
 
 /* ---------- Abgleich ---------- */
@@ -558,7 +579,7 @@ async function syncNow({ quiet = true } = {}) {
     if (!quiet) toast(err.kind === 'offline' ? 'Gerade kein Netz' : 'Abgleich hat nicht geklappt');
   } finally {
     state.sync.busy = false;
-    if (!document.querySelector('.sheet-bg')) render();
+    if (!document.querySelector('.sheet-bg:not(.geht)')) render();
   }
 }
 
@@ -696,15 +717,10 @@ function runMenu() {
 ${done ? '<button class="go" data-sheet="short">Als kurze Version abhaken</button>' : ''}
 <button class="quiet wide" data-sheet="quit">Ohne Strich beenden</button>
 <button class="quiet wide plain" data-sheet="stay">Weitermachen</button></div>`;
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-sheet]');
-    if (e.target !== el && !b) return;
-    el.remove();
-    if (b?.dataset.sheet === 'short') finishRun(true);
-    if (b?.dataset.sheet === 'quit') endRun();
+  zeigeFenster(el, (wert) => {
+    if (wert === 'short') finishRun(true);
+    if (wert === 'quit') endRun();
   });
-  document.body.append(el);
-  el.querySelector('[data-sheet]').focus();
 }
 
 function tickUnit(unit, mini, ask = false, day = null) {
@@ -808,10 +824,10 @@ root.addEventListener('click', async (e) => {
   if (act === 'untick') {
     const t = state.ticks.find((x) => x.id === el.dataset.id);
     if (!t || t.person !== state.me) return;
-    const day = new Date(t.date + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
-    if (!confirm(`Einheit ${t.unit} vom ${day} entfernen?`)) return;
     state.ticks = mergeTicks(state.ticks, [{ ...t, deleted: true }]);
     changed();
+    // Statt einer Rückfrage (24.12.2026). Entfernt bleibt beim Abgleich entfernt, darum kommt derselbe Strich mit neuer Kennung zurück.
+    toast(`Einheit ${t.unit} vom ${dayShort(t.date)} entfernt`, () => { state.ticks = mergeTicks(state.ticks, [restored(t)]); changed(); });
   }
   if (act === 'syncnow') syncNow({ quiet: false });
   if (act === 'reload') { el.disabled = true; el.textContent = 'Lädt neu …'; freshReload(); }

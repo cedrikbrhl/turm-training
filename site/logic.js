@@ -226,3 +226,6 @@ export function longBreak(ticks, person, today, days = 14) {
   const gap = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(last + 'T12:00:00Z')) / 86400000);
   return gap > days ? gap : 0;
 }
+
+/** Ein entfernter Strich, der zurückkommt: gleicher Tag, neue Kennung. Unter der alten bliebe er auf allen Geräten gelöscht. */
+export const restored = (tick) => ({ ...tick, id: randomId(), deleted: undefined });
