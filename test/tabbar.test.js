@@ -17,3 +17,12 @@ test('all modules and the offline cache carry the same version', () => {
   const v = read('sw.js').match(/turm-training-v(2-\d+)/)[1];
   for (const f of ['app.js', 'index.html', 'sw.js']) for (const [, n] of read(f).matchAll(/\?v=(2-\d+)/g)) assert.equal(n, v, f);
 });
+
+test('Heute shows a dumbbell, selected bars keep a visible gap', () => {
+  const js = read('app.js');
+  assert.match(js, /heute: \['<path d="M9\.5 12h5/);
+  const bars = [...js.match(/fort: \[[\s\S]*?\],/)[0].split("',")[1].matchAll(/x="([\d.]+)"[^>]*width="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
+  assert.equal(bars.length, 3);
+  // Füllung plus Linie (1.9) muss mindestens 1.4 Abstand lassen, sonst verkleben die Balken.
+  for (let i = 1; i < 3; i++) assert.ok(bars[i][0] - bars[i - 1][0] - bars[i - 1][1] - 1.9 >= 1.4);
+});

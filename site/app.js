@@ -54,12 +54,12 @@ const I = {
 
 // Leiste unten im Stil der iPhone-Apps: Umriss, gewählt gefüllt.
 const TAB = {
-  heute: ['<path d="M12 3c.8 2.8 4.8 4.9 4.8 10a4.8 4.8 0 0 1-9.6 0c0-2.1 1-3.6 2-4.6.3 1.6 1 2.5 2 3 0-3-.2-5.6.8-8.4Z"/>',
-    '<path class="f" d="M12 3c.8 2.8 4.8 4.9 4.8 10a4.8 4.8 0 0 1-9.6 0c0-2.1 1-3.6 2-4.6.3 1.6 1 2.5 2 3 0-3-.2-5.6.8-8.4Z"/>'],
+  heute: ['<path d="M9.5 12h5M2.3 10.2v3.6M21.7 10.2v3.6"/><rect x="5" y="6" width="4.5" height="12" rx="1.6"/><rect x="14.5" y="6" width="4.5" height="12" rx="1.6"/>',
+    '<path d="M9.5 12h5M2.3 10.2v3.6M21.7 10.2v3.6"/><rect class="f" x="5" y="6" width="4.5" height="12" rx="1.6"/><rect class="f" x="14.5" y="6" width="4.5" height="12" rx="1.6"/>'],
   plan: ['<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9.5 3h5v2.5h-5zM9 10h6M9 14h6M9 18h3"/>',
     '<rect class="f" x="5" y="4" width="14" height="17" rx="3"/><path class="cut" d="M9 10h6M9 14h6M9 18h3"/><path class="f" d="M9.5 2.5h5v3h-5z"/>'],
   fort: ['<rect x="4" y="12" width="4" height="8" rx="1.3"/><rect x="10" y="7" width="4" height="13" rx="1.3"/><rect x="16" y="3.5" width="4" height="16.5" rx="1.3"/>',
-    '<rect class="f" x="4" y="12" width="4" height="8" rx="1.3"/><rect class="f" x="10" y="7" width="4" height="13" rx="1.3"/><rect class="f" x="16" y="3.5" width="4" height="16.5" rx="1.3"/>'],
+    '<rect class="f" x="4" y="12" width="3" height="8" rx="1"/><rect class="f" x="10.5" y="7" width="3" height="13" rx="1"/><rect class="f" x="17" y="3.5" width="3" height="16.5" rx="1"/>'],
   mehr: ['<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.6c1.3-2.3 3.4-3.4 5.7-3.4s4.4 1.1 5.7 3.4"/>',
     '<circle class="f" cx="12" cy="12" r="9.6"/><circle class="cut-f" cx="12" cy="10" r="3.2"/><path class="cut-f" d="M6.6 19c1.3-2.4 3.2-3.6 5.4-3.6s4.1 1.2 5.4 3.6A9 9 0 0 1 12 21a9 9 0 0 1-5.4-2Z"/>'],
 };
