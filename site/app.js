@@ -1,11 +1,11 @@
 // Duo (früher Turm-Training, seit 22.12.2026 umbenannt; Adresse und Speichernamen bleiben): Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-24';
-import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-24';
-import { createSync, readLinkToken } from './sync.js?v=2-24';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-24';
-import { vonUnten } from './blatt.js?v=2-24';
-import { leisteWischen } from './leiste.js?v=2-24';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-24';
+import { PLANS, PEOPLE } from './plans.js?v=2-25';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-25';
+import { createSync, readLinkToken } from './sync.js?v=2-25';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-25';
+import { vonUnten } from './blatt.js?v=2-25';
+import { leisteWischen } from './leiste.js?v=2-25';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-25';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -481,7 +481,7 @@ let tabAt = -1; // wo die Fläche der Leiste zuletzt stand
 function slideTab() {
   const bar = root.querySelector('.tabbar'), i = TABS.findIndex(([id]) => id === state.view);
   if (!bar || i < 0) return;
-  if (tabAt >= 0 && tabAt !== i) { bar.style.setProperty('--i', tabAt); void getComputedStyle(bar, '::before').transform; }
+  if (tabAt >= 0 && tabAt !== i) { bar.style.setProperty('--i', tabAt); void getComputedStyle(bar, '::before').translate; }
   bar.style.setProperty('--i', i); tabAt = i;
 }
 /** Beim Durchwischen (leiste.js) Feld i zeigen, als wäre es gewählt; die Fläche gleitet danach von `stelle` aus weiter. */
