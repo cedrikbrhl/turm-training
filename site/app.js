@@ -1,10 +1,11 @@
 // Duo (früher Turm-Training, seit 22.12.2026 umbenannt; Adresse und Speichernamen bleiben): Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-23';
-import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-23';
-import { createSync, readLinkToken } from './sync.js?v=2-23';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-23';
-import { vonUnten } from './blatt.js?v=2-23';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-23';
+import { PLANS, PEOPLE } from './plans.js?v=2-24';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-24';
+import { createSync, readLinkToken } from './sync.js?v=2-24';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-24';
+import { vonUnten } from './blatt.js?v=2-24';
+import { leisteWischen } from './leiste.js?v=2-24';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-24';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -483,6 +484,17 @@ function slideTab() {
   if (tabAt >= 0 && tabAt !== i) { bar.style.setProperty('--i', tabAt); void getComputedStyle(bar, '::before').transform; }
   bar.style.setProperty('--i', i); tabAt = i;
 }
+/** Beim Durchwischen (leiste.js) Feld i zeigen, als wäre es gewählt; die Fläche gleitet danach von `stelle` aus weiter. */
+function markTab(bar, i, stelle) {
+  tabAt = stelle;
+  bar.querySelectorAll('button').forEach((b, n) => {
+    if ((n === i) === b.hasAttribute('aria-current')) return;
+    b.toggleAttribute('aria-current', n === i);
+    if (n === i) b.setAttribute('aria-current', 'page');
+    b.querySelector('svg').innerHTML = TAB[b.dataset.v][n === i ? 1 : 0];
+  });
+}
+leisteWischen(document, '.tabbar', 'button', { zeige: markTab });
 function tabbar() {
   const warn = !store.get(KEY.token) || state.sync.error?.kind === 'auth';
   return `<nav class="tabbar" aria-label="Bereiche">${TABS.map(([id, label]) => `<button data-act="view" data-v="${id}" ${state.view === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB[id][state.view === id ? 1 : 0]}</svg><span>${label}</span>${id === 'mehr' && warn ? '<i class="dot" aria-label="Abgleich prüfen"></i>' : ''}</button>`).join('')}</nav>`;
