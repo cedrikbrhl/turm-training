@@ -1,10 +1,10 @@
 // Duo (früher Turm-Training, seit 22.12.2026 umbenannt; Adresse und Speichernamen bleiben): Oberfläche. Logik in logic.js, Abgleich in sync.js, Pläne in plans.js, Figuren in figures.js.
-import { PLANS, PEOPLE } from './plans.js?v=2-22';
-import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-22';
-import { createSync, readLinkToken } from './sync.js?v=2-22';
-import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-22';
-import { vonUnten } from './blatt.js?v=2-22';
-import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-22';
+import { PLANS, PEOPLE } from './plans.js?v=2-23';
+import { mergeTicks, liveTicks, byMonth, nextUnit, localDate, newTick, mergeLevels, levelOf, weekKey, weekCount, monthCount, streak, bestStreak, jokerUsed, nextLevel, longBreak, badges, restored } from './logic.js?v=2-23';
+import { createSync, readLinkToken } from './sync.js?v=2-23';
+import { figureSvg, figureTempo, drawFigures } from './figures.js?v=2-23';
+import { vonUnten } from './blatt.js?v=2-23';
+import { stepTarget, maxLevel, buildSteps, warmupSeconds, warmupMoves, warmFig, roundsDone, nextWork, ROUNDS } from './run.js?v=2-23';
 
 const CODE = '0910'; // Sichtschutz, kein echter Schutz (Cedrik, 21.12.2026)
 const KEY = { ok: 'tt-ok', me: 'tt-me', ticks: 'tt-ticks', levels: 'tt-levels', token: 'tt-token', dirty: 'tt-dirty', last: 'tt-last', run: 'tt-run', ask: 'tt-ask', brk: 'tt-break' };
@@ -474,10 +474,18 @@ ${token ? '<button class="quiet danger" data-act="forget">Schlüssel von diesem 
 <section class="card"><h2>App</h2><button class="quiet" data-act="reload">App neu laden</button></section>`;
 }
 
+const TABS = [['heute', 'Heute'], ['plan', 'Plan'], ['fort', 'Fortschritt'], ['mehr', 'Mehr']];
+let tabAt = -1; // wo die Fläche der Leiste zuletzt stand
+/** Die Leiste entsteht bei jedem Zeichnen neu: von der alten Stelle aus gleiten lassen. */
+function slideTab() {
+  const bar = root.querySelector('.tabbar'), i = TABS.findIndex(([id]) => id === state.view);
+  if (!bar || i < 0) return;
+  if (tabAt >= 0 && tabAt !== i) { bar.style.setProperty('--i', tabAt); void getComputedStyle(bar, '::before').transform; }
+  bar.style.setProperty('--i', i); tabAt = i;
+}
 function tabbar() {
-  const tabs = [['heute', 'Heute'], ['plan', 'Plan'], ['fort', 'Fortschritt'], ['mehr', 'Mehr']];
   const warn = !store.get(KEY.token) || state.sync.error?.kind === 'auth';
-  return `<nav class="tabbar" aria-label="Bereiche">${tabs.map(([id, label]) => `<button data-act="view" data-v="${id}" ${state.view === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB[id][state.view === id ? 1 : 0]}</svg><span>${label}</span>${id === 'mehr' && warn ? '<i class="dot" aria-label="Abgleich prüfen"></i>' : ''}</button>`).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="Bereiche">${TABS.map(([id, label]) => `<button data-act="view" data-v="${id}" ${state.view === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB[id][state.view === id ? 1 : 0]}</svg><span>${label}</span>${id === 'mehr' && warn ? '<i class="dot" aria-label="Abgleich prüfen"></i>' : ''}</button>`).join('')}</nav>`;
 }
 
 function render() {
@@ -494,6 +502,7 @@ function render() {
   if (keepTok) root.querySelector('#tok').value = keepTok;
   root.querySelectorAll('details.warm').forEach((d, i) => { if (warmOpen[i]) d.open = true; });
   state.fresh = null;
+  slideTab();
   runClock();
   requestAnimationFrame(syncGlow);
 }
